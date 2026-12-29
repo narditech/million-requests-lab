@@ -7,8 +7,9 @@ This is a learning project by Francisco Nardi Filho (Nardi Tech). Events, accoun
 and amounts are fictional.
 
 **Status:** the local version runs and was measured. The [AWS version](infra/aws/README.md)
-took a first run of 10,000 requests in a real account, and nothing larger yet. Azure and
-Google Cloud are planned in [docs/cloud-plan.md](docs/cloud-plan.md).
+took a first run of 10,000 requests in a real account, and nothing larger yet. The
+[Azure version](infra/azure/README.md) is written and has not run in an account. Google Cloud
+is planned in [docs/cloud-plan.md](docs/cloud-plan.md).
 
 ## This is not Big Data
 
@@ -128,13 +129,15 @@ cmd/worker      queue to database
 cmd/loadgen     open-loop load generator
 cmd/verify      promised against stored
 cmd/aws-*       the API and the worker as Lambda functions
-internal/queue  queue interface, Redis and SQS adapters
-internal/store  store interface, PostgreSQL and DynamoDB adapters
+internal/queue  queue interface, with Redis, SQS and Service Bus adapters
+internal/store  store interface, with PostgreSQL, DynamoDB and Cosmos DB adapters
+internal/backend  picks the queue and the store from the environment
 internal/ingest what a worker does with a batch, anywhere
 internal/contract  tests that every adapter must pass, cloud ones included
 internal/load   request schedule, retries and results
 internal/hist   latency histogram
 infra/aws/      AWS template, scripts and emulator test
+infra/azure/    Azure template, scripts and local test, which includes Cosmos DB
 docs/           cloud plan
 ```
 

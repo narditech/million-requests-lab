@@ -12,9 +12,8 @@ import (
 	"time"
 
 	"github.com/narditech/million-requests-lab/internal/api"
+	"github.com/narditech/million-requests-lab/internal/backend"
 	"github.com/narditech/million-requests-lab/internal/env"
-	"github.com/narditech/million-requests-lab/internal/queue"
-	"github.com/narditech/million-requests-lab/internal/store"
 )
 
 func main() {
@@ -33,18 +32,18 @@ func run() error {
 	var sink api.Sink
 	switch mode {
 	case "queue":
-		q, err := queue.NewRedis(ctx, env.String("REDIS_ADDR", "localhost:6379"), env.String("STREAM", "events"), "api", time.Minute, conns)
+		q, closeQueue, err := backend.Queue(ctx, "api", time.Minute, conns)
 		if err != nil {
 			return err
 		}
-		defer q.Close()
+		defer closeQueue()
 		sink = api.ToQueue(q)
 	case "direct":
-		s, err := store.NewPostgres(ctx, env.String("DATABASE_URL", "postgres://lab:lab@localhost:5432/lab"), int32(conns))
+		s, closeStore, err := backend.Store(ctx, conns)
 		if err != nil {
 			return err
 		}
-		defer s.Close()
+		defer closeStore()
 		sink = api.ToStore(s)
 	default:
 		return errors.New("MODE must be queue or direct")
