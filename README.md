@@ -8,7 +8,8 @@ and amounts are fictional.
 
 **Status:** the local version runs and was measured. The [AWS](infra/aws/README.md)
 and [Azure](infra/azure/README.md) versions each took a first run of 10,000 requests in a
-real account, and nothing larger yet. Google Cloud is planned in [docs/cloud-plan.md](docs/cloud-plan.md).
+real account, and nothing larger yet. The
+[Google Cloud version](infra/gcp/README.md) is written and has not run in an account. The plan is in [docs/cloud-plan.md](docs/cloud-plan.md).
 
 ## This is not Big Data
 
@@ -128,8 +129,8 @@ cmd/worker      queue to database
 cmd/loadgen     open-loop load generator
 cmd/verify      promised against stored
 cmd/aws-*       the API and the worker as Lambda functions
-internal/queue  queue interface, with Redis, SQS and Service Bus adapters
-internal/store  store interface, with PostgreSQL, DynamoDB and Cosmos DB adapters
+internal/queue  queue interface, with Redis, SQS, Service Bus and Pub/Sub adapters
+internal/store  store interface, with PostgreSQL, DynamoDB, Cosmos DB and Firestore adapters
 internal/backend  picks the queue and the store from the environment
 internal/ingest what a worker does with a batch, anywhere
 internal/contract  tests that every adapter must pass, cloud ones included
@@ -137,6 +138,8 @@ internal/load   request schedule, retries and results
 internal/hist   latency histogram
 infra/aws/      AWS template, scripts and emulator test
 infra/azure/    Azure template, scripts and local test, which includes Cosmos DB
+infra/gcp/      Google Cloud scripts and emulator test
+docs/article/   article about the lab, not published
 docs/           cloud plan
 ```
 
