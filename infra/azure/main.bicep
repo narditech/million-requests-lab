@@ -164,11 +164,12 @@ resource useBus 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 
 // No log workspace: the programs log a line every few seconds, "az containerapp
 // logs show" reads it live, and the generator saves its own log with the results.
-resource environment 'Microsoft.App/managedEnvironments@2025-01-01' = {
+resource environment 'Microsoft.App/managedEnvironments@2026-07-01' = {
   name: project
   location: location
   tags: tags
   properties: {
+    environmentMode: 'WorkloadProfiles'
     zoneRedundant: false
     workloadProfiles: [{ name: 'Consumption', workloadProfileType: 'Consumption' }]
   }

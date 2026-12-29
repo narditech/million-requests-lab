@@ -1,7 +1,36 @@
 # The lab on Azure
 
-**Status:** written and tested without an account. Nothing has run on Azure yet, so there
-are no numbers here.
+**Status:** ran once in a real account on December 29, 2026, with 10,000 requests, lost
+nothing, and was deleted. The larger steps have not run.
+
+## First run: 10,000 requests
+
+A student subscription with its spending limit on, in Belgium Central. The load was 80 per
+second for 125 seconds, the same as in the [first run on AWS](../aws/README.md#first-run-10000-requests).
+One run, not three.
+
+| | |
+|---|---:|
+| Requests accepted | 10,000 of 10,000 |
+| Unique events accepted and stored (2% are duplicates on purpose) | 9,800 and 9,800 |
+| Lost, stored twice, wrong amount, dead letters | 0 |
+| Answers 429 or 503 | 0 |
+| API latency from the scheduled time, p50 / p95 / p99 | 11.3 / 18.2 / 31.0 ms |
+| Slowest request | 1,304 ms |
+| Accepted to stored, p50 / p99 | 57 / 250 ms |
+| Copies at most, API / worker | 2 / 1 |
+| Cosmos DB request units, reads of `verify` included | 55,020, about $0.014 |
+
+- **Do not read this as Azure against AWS.** The AWS account could run 10 functions at a
+  time, for the API and the worker together, and its queue waited for that. Here nothing
+  was near a limit. The [differences](#what-is-different-from-the-aws-version) also count.
+- **The slowest 1 in 1,000 took more than a second.** The run does not show why. A new copy
+  of the API and the first connections to the queue are the first places to look.
+- Azure counted 9,930 API requests a few minutes after the run. The generator got 10,000
+  answers, so that is the metric being late.
+
+Raw output: [results/azure-small](../../results/azure-small). The address of the app was
+taken out of `client.json`, and it no longer exists.
 
 ```mermaid
 flowchart LR
@@ -29,15 +58,24 @@ infra/azure/lab.sh load small 10000 80  # name, requests, requests per second. A
 infra/azure/lab.sh down                 # deletes everything, then checks
 ```
 
-`LOCATION` picks the region. The default is `northcentralus`, because a student
-subscription accepts only a few regions and this one was in the list. `plan` prints the
-list of yours.
+`LOCATION` picks the region. A student subscription accepts only a few, and `plan` prints
+the list of yours. Being on that list is not enough. On December 29, 2026, for this
+subscription:
+
+| Region | Cosmos DB | Container Apps |
+|---|---|---|
+| North Central US, Canada Central | refused, no capacity | accepted |
+| Germany West Central | accepted | refused |
+| Belgium Central (the default), Brazil South | accepted | accepted by the validation, and used in Belgium |
+
+If `up` fails halfway, run `down` before another region. The subscription takes only one
+Container Apps environment per region, and deleting one took about 25 minutes once.
 
 **The script refuses a subscription without a spending limit**, because that one can send
 you a bill. `ALLOW_CHARGES=1` turns the refusal off.
 
 `up` ends by running the contract test of the queue adapter inside Azure, against an empty
-queue, before any load.
+queue, before any load. `lab.sh contract` repeats only that test.
 
 ## What it creates
 
@@ -81,7 +119,7 @@ was read on December 29, 2026. Check them against the first bill.
   machine. Some subscriptions accept only one environment, so a second one is not an option.
 - One copy of the API answers many requests at a time. A Lambda function answers one.
 - The API and the worker start warm. `MIN_REPLICAS=0 infra/azure/lab.sh up` measures cold starts.
-- The region is not the same, and neither is the price list.
+- The region is not the same, and neither is the price list: Belgium here, Ohio there.
 
 ## How `down` proves that nothing is left
 
@@ -98,8 +136,9 @@ in the place of Service Bus**. It also checks the decisions of `lab.sh` with a f
 it refuses a subscription that can charge, creates nothing without a yes, and `check`
 fails for a leftover and when it cannot look.
 
-| Tested here | Only in a real account |
+| Tested here | Only in a real account, and done in the first run |
 |---|---|
 | Cosmos DB adapter, against the emulator | Service Bus adapter. `up` tests it first |
 | The template compiles | The template deploys: names, roles, quotas and region |
-| Images, API, worker, generator and `verify` together | Scaling, latency, cold starts, throttling and cost |
+| Images, API, worker, generator and `verify` together | Latency at 80 requests per second |
+| | Still open: scaling, cold starts, throttling and the bill |
