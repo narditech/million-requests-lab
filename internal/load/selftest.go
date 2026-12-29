@@ -10,7 +10,9 @@ import (
 // SelfTest finds out whether this machine can send the load. It runs twice the
 // rate for a few seconds against a TLS server in the same process, which does
 // nothing. That is harder than the real run, because the machine pays for both
-// ends of each connection.
+// ends of each connection. The connections are opened before the clock starts:
+// the server's half of each TLS handshake is the most expensive part of it, and
+// in the real run the cloud pays for it.
 func SelfTest(ctx context.Context, cfg Config) error {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusAccepted)
@@ -18,6 +20,7 @@ func SelfTest(ctx context.Context, cfg Config) error {
 	defer srv.Close()
 	cfg.URL, cfg.Token, cfg.Retries = srv.URL, "", 0
 	cfg.tls = srv.Client().Transport.(*http.Transport).TLSClientConfig
+	cfg.warm = true
 	cfg.Rate *= 2
 	cfg.Requests = int(max(cfg.Rate*5, 1))
 	res, _, err := Run(ctx, cfg)

@@ -168,7 +168,7 @@ load() {
       *) break ;;
     esac
   done
-  fetch "$name" || true
+  (fetch "$name") || true # in a subshell, so that its exit does not hide the reason below
   if [[ $status != Success ]]; then
     aws ssm get-command-invocation --command-id "$command" --instance-id "$id" --query StandardErrorContent --output text >&2
     die "the run ended as $status"

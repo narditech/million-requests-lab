@@ -37,6 +37,8 @@ type Config struct {
 	// Token is sent as a bearer token, and never written to the results.
 	Token string `json:"-"`
 	tls   *tls.Config
+	// warm opens every connection before the clock starts. Only the self-test does it.
+	warm bool
 }
 
 // Validate reports the first setting that makes no sense.
@@ -141,6 +143,13 @@ func Run(ctx context.Context, cfg Config) (Result, Accepted, error) {
 	hc := &http.Client{Transport: transport, Timeout: cfg.Timeout}
 	defer transport.CloseIdleConnections()
 
+	if cfg.warm {
+		var opened sync.WaitGroup
+		for range cfg.Conns {
+			opened.Go(func() { _, _ = post(ctx, hc, cfg, nil) })
+		}
+		opened.Wait()
+	}
 	accepted := NewAccepted(cfg.Unique())
 	clients := make([]*client, cfg.Conns)
 	interval := float64(time.Second) / cfg.Rate
