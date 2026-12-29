@@ -56,3 +56,21 @@ func TestCallerCannotSetAcceptedAt(t *testing.T) {
 		t.Fatalf("accepted_at = %v, want now", got.AcceptedAt)
 	}
 }
+
+func TestRequireToken(t *testing.T) {
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
+	for _, tt := range []struct {
+		token, header string
+		status        int
+	}{
+		{"", "", 202}, {"s3cret", "Bearer s3cret", 202}, {"s3cret", "Bearer other", 401}, {"s3cret", "s3cret", 401}, {"s3cret", "", 401},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/v1/events", nil)
+		req.Header.Set("Authorization", tt.header)
+		rec := httptest.NewRecorder()
+		RequireToken(tt.token, next).ServeHTTP(rec, req)
+		if rec.Code != tt.status {
+			t.Errorf("token %q, header %q: status %d, want %d", tt.token, tt.header, rec.Code, tt.status)
+		}
+	}
+}

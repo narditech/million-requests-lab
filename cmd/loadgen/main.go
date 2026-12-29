@@ -27,11 +27,19 @@ func main() {
 	flag.IntVar(&cfg.Conns, "connections", 256, "most requests in flight")
 	flag.IntVar(&cfg.Retries, "retries", 5, "retries per request, with the same id")
 	flag.DurationVar(&cfg.Timeout, "timeout", 10*time.Second, "limit for one attempt")
+	selfTest := flag.Bool("selftest", true, "first check that this machine can send twice the rate")
 	out := flag.String("out", "results", "directory for the output")
 	flag.Parse()
+	cfg.Token = os.Getenv("API_TOKEN")
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if *selfTest {
+		if err := load.SelfTest(ctx, cfg); err != nil {
+			slog.Error("self-test failed, so the run would measure the generator", "err", err)
+			os.Exit(1)
+		}
+	}
 	res, accepted, err := load.Run(ctx, cfg)
 	if err != nil {
 		slog.Error("run did not finish", "err", err)

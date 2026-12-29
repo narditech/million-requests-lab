@@ -14,6 +14,9 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+
 	"github.com/narditech/million-requests-lab/internal/env"
 	"github.com/narditech/million-requests-lab/internal/event"
 	"github.com/narditech/million-requests-lab/internal/hist"
@@ -42,8 +45,9 @@ func (r Report) ok() bool { return r.Lost == 0 && r.StoredTwice == 0 && r.WrongA
 func main() {
 	dir := flag.String("dir", "", "directory of the run, such as results/my-run")
 	idle := flag.Duration("idle", 30*time.Second, "give up when nothing new is stored for this long")
+	every := flag.Duration("every", 2*time.Second, "pause between reads; each one reads every row of the run")
 	flag.Parse()
-	rep, err := run(context.Background(), *dir, *idle)
+	rep, err := run(context.Background(), *dir, *idle, *every)
 	if err != nil {
 		slog.Error("verify failed", "err", err)
 		os.Exit(2)
@@ -59,7 +63,7 @@ func main() {
 	}
 }
 
-func run(ctx context.Context, dir string, idle time.Duration) (Report, error) {
+func run(ctx context.Context, dir string, idle, every time.Duration) (Report, error) {
 	text, err := os.ReadFile(filepath.Join(dir, "client.json"))
 	if err != nil {
 		return Report{}, err
@@ -77,11 +81,11 @@ func run(ctx context.Context, dir string, idle time.Duration) (Report, error) {
 		return Report{}, fmt.Errorf("read accepted.bin: %w", err)
 	}
 
-	db, err := store.NewPostgres(ctx, env.String("DATABASE_URL", "postgres://lab:lab@localhost:5432/lab"), 2)
+	db, closeDB, err := open(ctx)
 	if err != nil {
 		return Report{}, err
 	}
-	defer db.Close()
+	defer closeDB()
 
 	// Poll until nothing is missing, or until storage has stopped moving.
 	last, since := -1, time.Now()
@@ -97,11 +101,27 @@ func run(ctx context.Context, dir string, idle time.Duration) (Report, error) {
 			slog.Info("waiting for the queue to drain", "missing", rep.Lost)
 			last, since = rep.Stored, time.Now()
 		}
-		time.Sleep(2 * time.Second)
+		time.Sleep(every)
 	}
 }
 
-func compare(ctx context.Context, db *store.Postgres, client load.Result, accepted load.Accepted) (Report, error) {
+// open picks DynamoDB when TABLE_NAME is set, and PostgreSQL otherwise.
+func open(ctx context.Context) (store.Scanner, func(), error) {
+	if table := os.Getenv("TABLE_NAME"); table != "" {
+		cfg, err := config.LoadDefaultConfig(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		return store.NewDynamoDB(dynamodb.NewFromConfig(cfg), table), func() {}, nil
+	}
+	db, err := store.NewPostgres(ctx, env.String("DATABASE_URL", "postgres://lab:lab@localhost:5432/lab"), 2)
+	if err != nil {
+		return nil, nil, err
+	}
+	return db, db.Close, nil
+}
+
+func compare(ctx context.Context, db store.Scanner, client load.Result, accepted load.Accepted) (Report, error) {
 	rep := Report{Run: client.Config.Run}
 	seen := make([]bool, client.UniqueEvents)
 	var delay hist.Hist

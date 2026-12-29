@@ -52,7 +52,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              env.String("LISTEN", ":8080"),
-		Handler:           api.Handler(sink, env.Duration("SINK_TIMEOUT", 5*time.Second)),
+		Handler:           api.RequireToken(os.Getenv("API_TOKEN"), api.Handler(sink, env.Duration("SINK_TIMEOUT", 5*time.Second))),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}

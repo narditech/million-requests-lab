@@ -1,8 +1,11 @@
 package load
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -96,5 +99,37 @@ func TestRetriesUseTheSameIDAndAreCounted(t *testing.T) {
 		if !acc.Has(n) {
 			t.Fatalf("event %d not marked as accepted", n)
 		}
+	}
+}
+
+func TestSelfTest(t *testing.T) {
+	cfg := Config{URL: "unused", Run: "r", Requests: 1, Rate: 100, Conns: 16, Timeout: time.Second}
+	if err := SelfTest(t.Context(), cfg); err != nil {
+		t.Errorf("100/s should be easy: %v", err)
+	}
+	cfg.Rate = 5_000_000
+	cfg.Conns = 1
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	if err := SelfTest(ctx, cfg); err == nil {
+		t.Error("5,000,000/s on one connection cannot be true")
+	}
+}
+
+func TestTokenIsSentAndNotSaved(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer s3cret" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer srv.Close()
+	res, _, err := Run(t.Context(), Config{URL: srv.URL, Run: "r", Requests: 10, Rate: 1000, Conns: 2, Timeout: time.Second, Token: "s3cret"})
+	if err != nil || res.Accepted != 10 {
+		t.Fatalf("accepted %d, %v", res.Accepted, err)
+	}
+	if text, _ := json.Marshal(res); strings.Contains(string(text), "s3cret") {
+		t.Fatal("the token is in the results")
 	}
 }

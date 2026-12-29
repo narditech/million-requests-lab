@@ -75,14 +75,6 @@ func (p *Postgres) Insert(ctx context.Context, batch []event.Event) (int, error)
 	return int(tag.RowsAffected()), nil
 }
 
-// Row is what verify needs from each stored event.
-type Row struct {
-	ID          string
-	AmountCents int64
-	AcceptedAt  time.Time
-	StoredAt    time.Time
-}
-
 // Scan calls fn for every event whose id starts with prefix.
 func (p *Postgres) Scan(ctx context.Context, prefix string, fn func(Row) error) error {
 	rows, err := p.pool.Query(ctx,

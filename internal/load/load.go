@@ -10,6 +10,7 @@ package load
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"fmt"
 	"io"
 	"math/rand/v2"
@@ -33,6 +34,9 @@ type Config struct {
 	Conns    int           `json:"connections"`
 	Retries  int           `json:"retries"`
 	Timeout  time.Duration `json:"timeout_ns"`
+	// Token is sent as a bearer token, and never written to the results.
+	Token string `json:"-"`
+	tls   *tls.Config
 }
 
 // Validate reports the first setting that makes no sense.
@@ -128,6 +132,11 @@ func Run(ctx context.Context, cfg Config) (Result, Accepted, error) {
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil // never measure a proxy by accident
+	// HTTP/2 would put every request on a few connections, and then Conns would
+	// not be the limit of requests in flight.
+	transport.Protocols = new(http.Protocols)
+	transport.Protocols.SetHTTP1(true)
+	transport.TLSClientConfig = cfg.tls
 	transport.MaxIdleConns, transport.MaxIdleConnsPerHost, transport.MaxConnsPerHost = cfg.Conns, cfg.Conns, cfg.Conns
 	hc := &http.Client{Transport: transport, Timeout: cfg.Timeout}
 	defer transport.CloseIdleConnections()
@@ -177,7 +186,7 @@ func (c *client) send(ctx context.Context, hc *http.Client, cfg Config, n int, d
 	body, _ := event.Event{ID: event.ID(cfg.Run, n), Account: "acct-" + strconv.Itoa(n%1000), AmountCents: Amount(n)}.Encode()
 	for try := 0; ; try++ {
 		sent := time.Now()
-		status, err := post(ctx, hc, cfg.URL, body)
+		status, err := post(ctx, hc, cfg, body)
 		c.service.Record(time.Since(sent))
 		c.attempts++
 		switch {
@@ -202,12 +211,15 @@ func (c *client) send(ctx context.Context, hc *http.Client, cfg Config, n int, d
 	c.due.Record(time.Since(due))
 }
 
-func post(ctx context.Context, hc *http.Client, url string, body []byte) (int, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+func post(ctx context.Context, hc *http.Client, cfg Config, body []byte) (int, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.URL, bytes.NewReader(body))
 	if err != nil {
 		return 0, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if cfg.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+cfg.Token)
+	}
 	res, err := hc.Do(req)
 	if err != nil {
 		return 0, err

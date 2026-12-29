@@ -1,7 +1,6 @@
 name: ci
 on:
-  push: { branches: [main] }
-  pull_request:
+  push:
 permissions: { contents: read }
 jobs:
   test:
@@ -14,9 +13,17 @@ jobs:
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: docker compose up --detach --wait redis postgres
+      # Emulators for the AWS adapters. No cloud account and no real key is used.
+      - run: |
+          docker run --detach --publish 8000:8000 amazon/dynamodb-local -jar DynamoDBLocal.jar -inMemory
+          docker run --detach --publish 9324:9324 softwaremill/elasticmq-native
       - run: go test -race -count=1 ./...
         env:
           TEST_REDIS_ADDR: 127.0.0.1:6379
           TEST_DATABASE_URL: postgres://lab:lab@127.0.0.1:5432/lab
+          TEST_DYNAMODB_URL: http://127.0.0.1:8000
+          TEST_SQS_URL: http://127.0.0.1:9324
       - run: docker compose down --volumes
       - run: scripts/run.sh queue 20000 500 ci
+      - run: pipx run cfn-lint infra/aws/template.yaml
+      - run: shellcheck --severity=warning scripts/*.sh infra/aws/*.sh
