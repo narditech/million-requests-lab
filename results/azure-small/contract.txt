@@ -1,0 +1,8 @@
+=== RUN   TestServiceBusContract
+2026/12/29 22:50:36 WARN batch not acknowledged, it will come back size=10 err="simulated failure"
+2026/12/29 22:50:36 WARN batch not acknowledged, it will come back size=10 err="simulated failure"
+2026/12/29 22:50:36 WARN batch not acknowledged, it will come back size=10 err="simulated failure"
+2026/12/29 22:50:36 WARN batch not acknowledged, it will come back size=10 err="simulated failure"
+2026/12/29 22:50:37 WARN batch not acknowledged, it will come back size=10 err="simulated failure"
+--- PASS: TestServiceBusContract (2.14s)
+PASS
