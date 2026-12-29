@@ -1,0 +1,8 @@
+2026/12/29 17:40:44 INFO worker consuming name=worker-2 parallel=4 batch=100
+2026/12/29 17:40:49 INFO progress delivered=0 inserted=0 duplicates_ignored=0 invalid=0
+2026/12/29 17:41:15 INFO final delivered=0 inserted=0 duplicates_ignored=0 invalid=0
+2026/12/29 17:40:44 INFO worker consuming name=worker-1 parallel=4 batch=100
+2026/12/29 17:40:49 INFO progress delivered=0 inserted=0 duplicates_ignored=0 invalid=0
+2026/12/29 17:41:15 INFO final delivered=0 inserted=0 duplicates_ignored=0 invalid=0
+2026/12/29 17:40:44 INFO api listening addr=:8080 mode=direct conns=32
+2026/12/29 17:40:55 WARN event not accepted failures=1 err="insert: timeout: context deadline exceeded"

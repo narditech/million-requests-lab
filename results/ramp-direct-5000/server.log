@@ -1,0 +1,7 @@
+2026/12/29 17:38:53 INFO worker consuming name=worker-1 parallel=4 batch=100
+2026/12/29 17:38:58 INFO progress delivered=0 inserted=0 duplicates_ignored=0 invalid=0
+2026/12/29 17:39:09 INFO final delivered=0 inserted=0 duplicates_ignored=0 invalid=0
+2026/12/29 17:38:53 INFO api listening addr=:8080 mode=direct conns=32
+2026/12/29 17:38:53 INFO worker consuming name=worker-2 parallel=4 batch=100
+2026/12/29 17:38:58 INFO progress delivered=0 inserted=0 duplicates_ignored=0 invalid=0
+2026/12/29 17:39:09 INFO final delivered=0 inserted=0 duplicates_ignored=0 invalid=0

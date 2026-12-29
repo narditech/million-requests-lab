@@ -1,0 +1,36 @@
+{
+  "config": {
+    "url": "http://127.0.0.1:8080/v1/events",
+    "run": "day-peak-queue",
+    "requests": 2700,
+    "rate_per_second": 60,
+    "dup_every": 50,
+    "connections": 256,
+    "retries": 5,
+    "timeout_ns": 10000000000
+  },
+  "started_at": "2026-12-29T17:46:07.147043654Z",
+  "seconds": 44.985637084,
+  "achieved_rate_per_second": 60.01915666901396,
+  "unique_events": 2646,
+  "attempts": 2700,
+  "accepted_requests": 2700,
+  "failed_requests": 0,
+  "outcomes_per_attempt": {
+    "202": 2700
+  },
+  "latency_from_schedule": {
+    "p50_ms": 2.335,
+    "p95_ms": 3.199,
+    "p99_ms": 3.871,
+    "p999_ms": 6.271,
+    "max_ms": 7.254
+  },
+  "latency_service_time": {
+    "p50_ms": 1.615,
+    "p95_ms": 2.335,
+    "p99_ms": 2.943,
+    "p999_ms": 5.439,
+    "max_ms": 6.78
+  }
+}

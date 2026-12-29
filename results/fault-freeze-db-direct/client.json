@@ -1,0 +1,37 @@
+{
+  "config": {
+    "url": "http://127.0.0.1:8080/v1/events",
+    "run": "fault-freeze-db-direct",
+    "requests": 60000,
+    "rate_per_second": 2000,
+    "dup_every": 50,
+    "connections": 256,
+    "retries": 5,
+    "timeout_ns": 10000000000
+  },
+  "started_at": "2026-12-29T17:40:45.212203087Z",
+  "seconds": 30.000440517,
+  "achieved_rate_per_second": 1999.9706326312273,
+  "unique_events": 58800,
+  "attempts": 60506,
+  "accepted_requests": 60000,
+  "failed_requests": 0,
+  "outcomes_per_attempt": {
+    "202": 60000,
+    "503": 506
+  },
+  "latency_from_schedule": {
+    "p50_ms": 3.807,
+    "p95_ms": 9437.183,
+    "p99_ms": 10223.615,
+    "p999_ms": 10352.285,
+    "max_ms": 10352.285
+  },
+  "latency_service_time": {
+    "p50_ms": 4.607,
+    "p95_ms": 49.151,
+    "p99_ms": 100.351,
+    "p999_ms": 5017.375,
+    "max_ms": 5017.375
+  }
+}

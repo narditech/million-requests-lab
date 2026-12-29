@@ -1,0 +1,18 @@
+{
+  "run": "fault-kill-worker-queue",
+  "accepted_events": 58800,
+  "stored_events": 58800,
+  "accepted_but_not_stored": 0,
+  "stored_but_never_accepted": 0,
+  "stored_twice": 0,
+  "wrong_amount": 0,
+  "accepted_to_stored": {
+    "p50_ms": 1.071,
+    "p95_ms": 3.903,
+    "p99_ms": 7.999,
+    "p999_ms": 18.687,
+    "max_ms": 14101.689
+  },
+  "drain_seconds": 0.000477,
+  "stored_per_second": 2940.8328438613817
+}

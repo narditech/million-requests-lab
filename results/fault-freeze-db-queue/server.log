@@ -1,0 +1,15 @@
+2026/12/29 17:40:08 INFO api listening addr=:8080 mode=queue conns=32
+2026/12/29 17:40:08 INFO worker consuming name=worker-2 parallel=4 batch=100
+2026/12/29 17:40:13 INFO progress delivered=4185 inserted=4106 duplicates_ignored=79 invalid=0
+2026/12/29 17:40:18 INFO progress delivered=5012 inserted=4919 duplicates_ignored=93 invalid=0
+2026/12/29 17:40:28 INFO progress delivered=19154 inserted=18783 duplicates_ignored=371 invalid=0
+2026/12/29 17:40:33 INFO progress delivered=24218 inserted=23748 duplicates_ignored=470 invalid=0
+2026/12/29 17:40:38 INFO progress delivered=29257 inserted=28689 duplicates_ignored=568 invalid=0
+2026/12/29 17:40:39 INFO final delivered=30133 inserted=29555 duplicates_ignored=578 invalid=0
+2026/12/29 17:40:08 INFO worker consuming name=worker-1 parallel=4 batch=100
+2026/12/29 17:40:13 INFO progress delivered=4192 inserted=4104 duplicates_ignored=88 invalid=0
+2026/12/29 17:40:18 INFO progress delivered=4855 inserted=4751 duplicates_ignored=104 invalid=0
+2026/12/29 17:40:28 INFO progress delivered=19241 inserted=18841 duplicates_ignored=400 invalid=0
+2026/12/29 17:40:33 INFO progress delivered=24172 inserted=23668 duplicates_ignored=504 invalid=0
+2026/12/29 17:40:38 INFO progress delivered=29135 inserted=28527 duplicates_ignored=608 invalid=0
+2026/12/29 17:40:39 INFO final delivered=29873 inserted=29245 duplicates_ignored=628 invalid=0

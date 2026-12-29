@@ -1,0 +1,18 @@
+{
+  "run": "fault-freeze-db-queue",
+  "accepted_events": 58800,
+  "stored_events": 58800,
+  "accepted_but_not_stored": 0,
+  "stored_but_never_accepted": 0,
+  "stored_twice": 0,
+  "wrong_amount": 0,
+  "accepted_to_stored": {
+    "p50_ms": 1.247,
+    "p95_ms": 8781.823,
+    "p99_ms": 9961.471,
+    "p999_ms": 10152.603,
+    "max_ms": 10152.603
+  },
+  "drain_seconds": 0.000732,
+  "stored_per_second": 1960.3787451735675
+}

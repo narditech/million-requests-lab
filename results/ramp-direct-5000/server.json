@@ -1,0 +1,18 @@
+{
+  "run": "ramp-direct-5000",
+  "accepted_events": 73500,
+  "stored_events": 73500,
+  "accepted_but_not_stored": 0,
+  "stored_but_never_accepted": 0,
+  "stored_twice": 0,
+  "wrong_amount": 0,
+  "accepted_to_stored": {
+    "p50_ms": 0.004,
+    "p95_ms": 0.008,
+    "p99_ms": 0.087,
+    "p999_ms": 0.631,
+    "max_ms": 8.591
+  },
+  "drain_seconds": 0.000008,
+  "stored_per_second": 4902.531994357352
+}

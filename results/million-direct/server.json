@@ -1,0 +1,18 @@
+{
+  "run": "million-direct",
+  "accepted_events": 980000,
+  "stored_events": 980000,
+  "accepted_but_not_stored": 0,
+  "stored_but_never_accepted": 0,
+  "stored_twice": 0,
+  "wrong_amount": 0,
+  "accepted_to_stored": {
+    "p50_ms": 0.004,
+    "p95_ms": 0.008,
+    "p99_ms": 0.061,
+    "p999_ms": 0.379,
+    "max_ms": 28.423
+  },
+  "drain_seconds": 0.000003,
+  "stored_per_second": 3920.0649319555328
+}

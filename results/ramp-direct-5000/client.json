@@ -1,0 +1,36 @@
+{
+  "config": {
+    "url": "http://127.0.0.1:8080/v1/events",
+    "run": "ramp-direct-5000",
+    "requests": 75000,
+    "rate_per_second": 5000,
+    "dup_every": 50,
+    "connections": 256,
+    "retries": 5,
+    "timeout_ns": 10000000000
+  },
+  "started_at": "2026-12-29T17:38:54.317997105Z",
+  "seconds": 15.005869783,
+  "achieved_rate_per_second": 4998.044171019447,
+  "unique_events": 73500,
+  "attempts": 75000,
+  "accepted_requests": 75000,
+  "failed_requests": 0,
+  "outcomes_per_attempt": {
+    "202": 75000
+  },
+  "latency_from_schedule": {
+    "p50_ms": 2.111,
+    "p95_ms": 21.759,
+    "p99_ms": 94.207,
+    "p999_ms": 139.263,
+    "max_ms": 157.886
+  },
+  "latency_service_time": {
+    "p50_ms": 1.839,
+    "p95_ms": 21.247,
+    "p99_ms": 40.959,
+    "p999_ms": 139.263,
+    "max_ms": 157.244
+  }
+}

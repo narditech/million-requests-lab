@@ -1,0 +1,18 @@
+{
+  "run": "ramp-queue-5000",
+  "accepted_events": 73500,
+  "stored_events": 73500,
+  "accepted_but_not_stored": 0,
+  "stored_but_never_accepted": 0,
+  "stored_twice": 0,
+  "wrong_amount": 0,
+  "accepted_to_stored": {
+    "p50_ms": 1.711,
+    "p95_ms": 5.503,
+    "p99_ms": 19.967,
+    "p999_ms": 37.375,
+    "max_ms": 49.764
+  },
+  "drain_seconds": 0.001318,
+  "stored_per_second": 4901.379248120421
+}

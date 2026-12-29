@@ -1,0 +1,37 @@
+# Local version of the pipeline. Ports are published on this machine only.
+name: million-requests-lab
+
+services:
+  redis:
+    image: redis:7-alpine
+    # The API answers 202 on the promise that the queue has the event, so Redis
+    # writes each command to disk before it answers. noeviction makes a full
+    # queue refuse new events instead of dropping old ones.
+    command: redis-server --appendonly yes --appendfsync always --save "" --maxmemory 2gb --maxmemory-policy noeviction
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck: { test: redis-cli ping, interval: 1s, retries: 30 }
+
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: lab, POSTGRES_PASSWORD: lab, POSTGRES_DB: lab }
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck: { test: pg_isready -U lab, interval: 1s, retries: 30 }
+
+  api:
+    build: .
+    image: million-requests-lab
+    command: /api
+    environment: { MODE: "${MODE:-queue}", REDIS_ADDR: "redis:6379", DATABASE_URL: "postgres://lab:lab@postgres:5432/lab" }
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on: { redis: { condition: service_healthy }, postgres: { condition: service_healthy } }
+
+  worker-1: &worker
+    image: million-requests-lab
+    command: /worker
+    environment: &worker-env { WORKER_NAME: worker-1, REDIS_ADDR: "redis:6379", DATABASE_URL: "postgres://lab:lab@postgres:5432/lab" }
+    depends_on: { redis: { condition: service_healthy }, postgres: { condition: service_healthy }, api: { condition: service_started } }
+    stop_grace_period: 20s
+
+  worker-2:
+    <<: *worker
+    environment: { <<: *worker-env, WORKER_NAME: worker-2 }

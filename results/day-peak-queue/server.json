@@ -1,0 +1,18 @@
+{
+  "run": "day-peak-queue",
+  "accepted_events": 2646,
+  "stored_events": 2646,
+  "accepted_but_not_stored": 0,
+  "stored_but_never_accepted": 0,
+  "stored_twice": 0,
+  "wrong_amount": 0,
+  "accepted_to_stored": {
+    "p50_ms": 0.823,
+    "p95_ms": 1.295,
+    "p99_ms": 1.887,
+    "p999_ms": 4.415,
+    "max_ms": 4.966
+  },
+  "drain_seconds": 0.000974,
+  "stored_per_second": 58.84828436345038
+}

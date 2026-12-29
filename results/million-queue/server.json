@@ -1,0 +1,18 @@
+{
+  "run": "million-queue",
+  "accepted_events": 980000,
+  "stored_events": 980000,
+  "accepted_but_not_stored": 0,
+  "stored_but_never_accepted": 0,
+  "stored_twice": 0,
+  "wrong_amount": 0,
+  "accepted_to_stored": {
+    "p50_ms": 1.263,
+    "p95_ms": 4.287,
+    "p99_ms": 7.999,
+    "p999_ms": 29.439,
+    "max_ms": 76.712
+  },
+  "drain_seconds": 0.001553,
+  "stored_per_second": 3920.041599481454
+}

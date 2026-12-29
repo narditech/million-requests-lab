@@ -1,0 +1,18 @@
+{
+  "run": "fault-freeze-db-direct",
+  "accepted_events": 58800,
+  "stored_events": 58800,
+  "accepted_but_not_stored": 0,
+  "stored_but_never_accepted": 0,
+  "stored_twice": 0,
+  "wrong_amount": 0,
+  "accepted_to_stored": {
+    "p50_ms": 0.004,
+    "p95_ms": 0.007,
+    "p99_ms": 0.06,
+    "p999_ms": 0.551,
+    "max_ms": 15.512
+  },
+  "drain_seconds": 0.000005,
+  "stored_per_second": 1960.2928024015853
+}
