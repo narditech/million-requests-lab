@@ -264,20 +264,22 @@ down() {
   confirm "This deletes the project of the lab, with every result that was not downloaded."
   for p in $(projects); do
     say "deleting project $p"
+    # Google advises to take the billing account off first, so nothing can be charged later.
+    gcloud billing projects unlink "$p" --format=none
     gcloud projects delete "$p"
   done
   check
 }
 
-# Everything is in the project, and a deleted project stops at once: no traffic,
-# no billing. Google keeps it for 30 days in case the owner wants it back.
+# Everything is in the project, and a deleted project stops working at once. Google
+# keeps it for 30 days in case the owner wants it back, with no billing account.
 check() {
   local found deleted
   found=$(projects) || die "could not look"
   [[ -z $found ]] || die "still active: $found"
   deleted=$(gcloud projects list --filter="labels.lab=$lab AND lifecycleState=DELETE_REQUESTED" --format='value(projectId)') || die "could not look"
   say "clean: no active project of the lab"
-  [[ -z $deleted ]] || say "being deleted, stopped and without billing: $(paste -sd' ' <<<"$deleted")"
+  [[ -z $deleted ]] || say "being deleted, stopped and without a billing account: $(paste -sd' ' <<<"$deleted")"
 }
 
 case ${1:-} in

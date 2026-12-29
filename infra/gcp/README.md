@@ -60,8 +60,9 @@ the project that is set in `gcloud`, and refuses to work if there is more than o
 
 ## How `down` proves that nothing is left
 
-Everything is in the project, so deleting the project is the whole cleanup. A deleted
-project stops at once, and Google keeps it for 30 days in case the owner wants it back.
+Everything is in the project, so deleting the project is the whole cleanup. `down` first
+takes the billing account off, as [Google advises](https://docs.cloud.google.com/resource-manager/docs/delete-restore-projects),
+and then deletes. The project stops at once and is kept for 30 days in case the owner wants it back.
 `check` fails if an active project of the lab exists, and also if it could not look.
 
 ## What was tested without an account
