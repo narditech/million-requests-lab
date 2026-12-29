@@ -4,6 +4,8 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -37,6 +39,24 @@ func ToStore(s store.Store) Sink {
 		_, err := s.Insert(ctx, []event.Event{e})
 		return err
 	}
+}
+
+// RequireToken rejects callers that do not send the shared secret. An empty
+// token turns the check off, which is only for a stack that nobody else can
+// reach.
+func RequireToken(token string, next http.Handler) http.Handler {
+	if token == "" {
+		return next
+	}
+	want := sha256.Sum256([]byte("Bearer " + token))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got := sha256.Sum256([]byte(r.Header.Get("Authorization")))
+		if subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
+			reply(w, http.StatusUnauthorized, "missing or wrong token")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 const maxBody = 4 << 10

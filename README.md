@@ -6,9 +6,9 @@ minutes instead of a day, and how do you prove that nothing was lost?
 This is a learning project by Francisco Nardi Filho (Nardi Tech). Events, accounts
 and amounts are fictional.
 
-**Status:** the local version runs and was measured. The versions for AWS, Azure and
-Google Cloud are planned in [docs/cloud-plan.md](docs/cloud-plan.md) and have not been
-deployed.
+**Status:** the local version runs and was measured. The [AWS version](infra/aws/README.md)
+is written and passes against an emulator, and has not been deployed. Azure and Google
+Cloud are planned in [docs/cloud-plan.md](docs/cloud-plan.md).
 
 ## This is not Big Data
 
@@ -111,9 +111,12 @@ generator only at a system that is yours.
 ```bash
 go test -race ./...
 
-# The adapter contracts need the real services:
+# The adapter contracts need the services, or an emulator for the AWS ones:
 docker compose up --detach --wait redis postgres
-TEST_REDIS_ADDR=127.0.0.1:6379 TEST_DATABASE_URL=postgres://lab:lab@127.0.0.1:5432/lab go test -count=1 ./...
+docker run -d -p 127.0.0.1:8000:8000 amazon/dynamodb-local -jar DynamoDBLocal.jar -inMemory
+docker run -d -p 127.0.0.1:9324:9324 softwaremill/elasticmq-native
+TEST_REDIS_ADDR=127.0.0.1:6379 TEST_DATABASE_URL=postgres://lab:lab@127.0.0.1:5432/lab \
+TEST_DYNAMODB_URL=http://127.0.0.1:8000 TEST_SQS_URL=http://127.0.0.1:9324 go test -count=1 ./...
 ```
 
 ## Layout
@@ -123,15 +126,18 @@ cmd/api         HTTP edge, in queue or direct mode
 cmd/worker      queue to database
 cmd/loadgen     open-loop load generator
 cmd/verify      promised against stored
-internal/queue  queue interface and the Redis adapter
-internal/store  store interface and the PostgreSQL adapter
+cmd/aws-*       the API and the worker as Lambda functions
+internal/queue  queue interface, Redis and SQS adapters
+internal/store  store interface, PostgreSQL and DynamoDB adapters
+internal/ingest what a worker does with a batch, anywhere
 internal/contract  tests that every adapter must pass, cloud ones included
 internal/load   request schedule, retries and results
 internal/hist   latency histogram
+infra/aws/      AWS template, scripts and emulator test
 docs/           cloud plan
 ```
 
 ## Left out on purpose
 
-Authentication, a dead-letter queue, dashboards and autoscaling. The API has no
-authentication, so it must not be exposed to the internet as it is.
+In the local version: a dead-letter queue, dashboards and autoscaling. The API checks a
+token only when `API_TOKEN` is set, so do not expose the local stack to the internet.

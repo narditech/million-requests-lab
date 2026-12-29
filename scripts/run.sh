@@ -32,7 +32,8 @@ case ${FAULT:-} in
   *) echo "unknown FAULT: $FAULT" >&2; exit 2 ;;
 esac
 
-bin/loadgen -url http://127.0.0.1:8080/v1/events -run "$name" -requests "$requests" -rate "$rate" >/dev/null
+# The generator shares this machine with the server, so its self-test is off.
+bin/loadgen -selftest=false -url http://127.0.0.1:8080/v1/events -run "$name" -requests "$requests" -rate "$rate" >/dev/null
 status=0
 bin/verify -dir "results/$name" >/dev/null || status=$?
 wait

@@ -8,12 +8,11 @@ import (
 	"os"
 	"os/signal"
 	"sync"
-	"sync/atomic"
 	"syscall"
 	"time"
 
 	"github.com/narditech/million-requests-lab/internal/env"
-	"github.com/narditech/million-requests-lab/internal/event"
+	"github.com/narditech/million-requests-lab/internal/ingest"
 	"github.com/narditech/million-requests-lab/internal/queue"
 	"github.com/narditech/million-requests-lab/internal/store"
 )
@@ -23,13 +22,6 @@ func main() {
 		slog.Error("worker stopped", "err", err)
 		os.Exit(1)
 	}
-}
-
-type counters struct{ delivered, inserted, invalid atomic.Int64 }
-
-func (c *counters) log(msg string) {
-	d, i, bad := c.delivered.Load(), c.inserted.Load(), c.invalid.Load()
-	slog.Info(msg, "delivered", d, "inserted", i, "duplicates_ignored", d-i-bad, "invalid", bad)
 }
 
 func run() error {
@@ -44,32 +36,7 @@ func run() error {
 	}
 	defer s.Close()
 
-	var c counters
-	handle := func(ctx context.Context, msgs []queue.Message) error {
-		events := make([]event.Event, 0, len(msgs))
-		bad := 0
-		for _, m := range msgs {
-			e, err := event.Decode(m.Body)
-			if err != nil {
-				// The API validates, so this is a foreign message. Retrying
-				// cannot fix it. A cloud adapter would use a dead-letter queue.
-				slog.Error("invalid message dropped", "err", err)
-				bad++
-				continue
-			}
-			events = append(events, e)
-		}
-		// A shutdown must not cut a write that has already started.
-		n, err := s.Insert(context.WithoutCancel(ctx), events)
-		if err != nil {
-			return err
-		}
-		c.delivered.Add(int64(len(msgs)))
-		c.inserted.Add(int64(n))
-		c.invalid.Add(int64(bad))
-		return nil
-	}
-
+	in := &ingest.Ingest{Store: s}
 	var wg sync.WaitGroup
 	for i := range parallel {
 		q, err := queue.NewRedis(ctx, env.String("REDIS_ADDR", "localhost:6379"), env.String("STREAM", "events"),
@@ -78,7 +45,7 @@ func run() error {
 			return err
 		}
 		defer q.Close()
-		wg.Go(func() { _ = q.Consume(ctx, size, handle) })
+		wg.Go(func() { _ = q.Consume(ctx, size, in.Handle) })
 	}
 	slog.Info("worker consuming", "name", name, "parallel", parallel, "batch", size)
 
@@ -88,11 +55,11 @@ func run() error {
 		select {
 		case <-ctx.Done():
 			wg.Wait()
-			c.log("final")
+			in.Log("final")
 			return nil
 		case <-tick.C:
-			if d := c.delivered.Load(); d != last {
-				c.log("progress")
+			if d := in.Delivered(); d != last {
+				in.Log("progress")
 				last = d
 			}
 		}

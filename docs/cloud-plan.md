@@ -1,7 +1,8 @@
 # Cloud plan: AWS, Azure and Google Cloud, with Oracle Cloud mapped but not measured
 
 Nothing in this document has been deployed. The local version is the only one
-that has run. Limits and prices were read from the official pages linked below
+that has run. The AWS version is [written](../infra/aws/README.md) and tested
+against an emulator. Azure and Google Cloud are only planned. Limits and prices were read from the official pages linked below
 on December 29, 2026. They change, and some of the pages were served from a copy
 a few weeks old, so read them again before you deploy.
 
@@ -98,7 +99,7 @@ One run of 1,000,000 requests: 1,000,000 API calls, 1,000,000 queue sends and
 
 | | Free per month | One million requests | Estimate |
 |---|---|---|---|
-| Lambda | [1M requests, 400,000 GB-s](https://aws.amazon.com/lambda/pricing/) | about 1.1M invocations with batches of 10 | $0.02 |
+| Lambda requests | [1M requests, 400,000 GB-s](https://aws.amazon.com/lambda/pricing/) | about 1.1M invocations with batches of 10 | $0.02 |
 | SQS | [1M requests](https://aws.amazon.com/sqs/pricing/) | about 1.2M calls: send one by one, receive and delete by 10 | $0.08 at [$0.40 per million](https://docs.aws.amazon.com/solutions/latest/data-transfer-hub/cost.html) |
 | DynamoDB | [25 write units, provisioned only](https://aws.amazon.com/dynamodb/pricing/) | 1M on-demand writes at $0.625 per million | $0.63 |
 | Container Apps | [2M requests, 180,000 vCPU-s, 360,000 GiB-s](https://learn.microsoft.com/en-us/azure/container-apps/billing) | 1M requests | $0 |
@@ -138,6 +139,7 @@ NoSQL is limited to 50 write units and to the
 
 1. Budget alert at $5 in each account, and the current plan written down.
 2. Adapters written, each passing `internal/contract` against the real service.
-3. Infrastructure as code per cloud, with instance ceilings and one `destroy`.
+3. Infrastructure as code per cloud, with instance ceilings and one command that
+   deletes everything and then checks.
 4. The API takes a secret header in the cloud. A public endpoint that writes to a
    paid database must not be open to anyone.

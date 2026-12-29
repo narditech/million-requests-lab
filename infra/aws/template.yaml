@@ -1,0 +1,277 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: million-requests-lab. Function URL, SQS, Lambda worker, DynamoDB and one load generator. Made to be deleted after each session.
+
+Parameters:
+  CodeBucket: { Type: String }
+  ApiCode: { Type: String }
+  WorkerCode: { Type: String }
+  ApiToken: { Type: String, NoEcho: true, MinLength: 32 }
+  ApiConcurrency:
+    Type: Number
+    Default: 0
+    Description: Reserved concurrency of the API, which is also its ceiling. 0 reserves nothing.
+  WorkerConcurrency:
+    Type: Number
+    Default: 100
+    MinValue: 2
+    Description: Most worker instances that the queue may start.
+  Architecture: { Type: String, Default: arm64, AllowedValues: [arm64, x86_64] }
+  InstanceType:
+    Type: String
+    Default: c7i-flex.large
+    Description: Must be x86_64. The default is on the free tier list.
+  GeneratorMinutes:
+    Type: Number
+    Default: 180
+    MinValue: 10
+    Description: The load generator terminates itself after this long, even if nobody deletes the stack.
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Gets a mail when the month passes 5 USD. Empty creates no budget.
+  ImageId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Conditions:
+  ReserveApi: !Not [!Equals [!Ref ApiConcurrency, 0]]
+  HasEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+Resources:
+  # Queue and database -------------------------------------------------------
+  DeadLetters:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "${AWS::StackName}-dead"
+      MessageRetentionPeriod: 86400
+
+  Events:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "${AWS::StackName}-events"
+      # Six times the timeout of the worker, as the Lambda guide asks.
+      VisibilityTimeout: 60
+      MessageRetentionPeriod: 86400
+      RedrivePolicy: { deadLetterTargetArn: !GetAtt DeadLetters.Arn, maxReceiveCount: 10 }
+
+  Table:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      TableName: !Sub "${AWS::StackName}-events"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: id, AttributeType: S }]
+      KeySchema: [{ AttributeName: id, KeyType: HASH }]
+
+  # API ----------------------------------------------------------------------
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties: { LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-api", RetentionInDays: 1 }
+
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: sts:AssumeRole }]
+      Policies:
+        - PolicyName: api
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - { Effect: Allow, Action: sqs:SendMessage, Resource: !GetAtt Events.Arn }
+              - { Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt ApiLogs.Arn }
+
+  Api:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-api"
+      Runtime: provided.al2023
+      Architectures: [!Ref Architecture]
+      Handler: bootstrap
+      Code: { S3Bucket: !Ref CodeBucket, S3Key: !Ref ApiCode }
+      Role: !GetAtt ApiRole.Arn
+      MemorySize: 512
+      Timeout: 10
+      ReservedConcurrentExecutions: !If [ReserveApi, !Ref ApiConcurrency, !Ref "AWS::NoValue"]
+      Environment: { Variables: { QUEUE_URL: !Ref Events, API_TOKEN: !Ref ApiToken } }
+      # WARN drops the START, END and REPORT lines, which would be three million
+      # log lines per run.
+      LoggingConfig: { LogGroup: !Ref ApiLogs, LogFormat: JSON, SystemLogLevel: WARN, ApplicationLogLevel: INFO }
+
+  ApiUrl:
+    Type: AWS::Lambda::Url
+    Properties: { TargetFunctionArn: !Ref Api, AuthType: NONE }
+
+  # The URL is public, and the function itself refuses calls without the token.
+  # AWS asks for both permissions.
+  ApiUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      { FunctionName: !Ref Api, Action: lambda:InvokeFunctionUrl, Principal: "*", FunctionUrlAuthType: NONE }
+
+  ApiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      { FunctionName: !Ref Api, Action: lambda:InvokeFunction, Principal: "*", InvokedViaFunctionUrl: true }
+
+  # Worker -------------------------------------------------------------------
+  WorkerLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties: { LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-worker", RetentionInDays: 1 }
+
+  WorkerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: sts:AssumeRole }]
+      Policies:
+        - PolicyName: worker
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+                Resource: !GetAtt Events.Arn
+              - { Effect: Allow, Action: dynamodb:PutItem, Resource: !GetAtt Table.Arn }
+              - { Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt WorkerLogs.Arn }
+
+  Worker:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-worker"
+      Runtime: provided.al2023
+      Architectures: [!Ref Architecture]
+      Handler: bootstrap
+      Code: { S3Bucket: !Ref CodeBucket, S3Key: !Ref WorkerCode }
+      Role: !GetAtt WorkerRole.Arn
+      MemorySize: 512
+      Timeout: 10
+      Environment: { Variables: { TABLE_NAME: !Ref Table } }
+      LoggingConfig: { LogGroup: !Ref WorkerLogs, LogFormat: JSON, SystemLogLevel: WARN, ApplicationLogLevel: INFO }
+
+  WorkerTrigger:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt Events.Arn
+      FunctionName: !Ref Worker
+      BatchSize: 10
+      ScalingConfig: { MaximumConcurrency: !Ref WorkerConcurrency }
+
+  # Load generator -----------------------------------------------------------
+  # A network of its own, so that the lab does not depend on a default VPC.
+  # Nothing can connect to the machine: it is driven through Systems Manager.
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.77.0.0/24
+      EnableDnsHostnames: true
+      # "lab.sh check" finds networks, machines and disks by this tag.
+      Tags: [{ Key: Name, Value: !Ref "AWS::StackName" }, { Key: Project, Value: !Ref "AWS::StackName" }]
+
+  Gateway: { Type: AWS::EC2::InternetGateway }
+
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: { VpcId: !Ref Vpc, InternetGatewayId: !Ref Gateway }
+
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties: { VpcId: !Ref Vpc, CidrBlock: 10.77.0.0/26, MapPublicIpOnLaunch: true }
+
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties: { VpcId: !Ref Vpc }
+
+  DefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties: { RouteTableId: !Ref Routes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway }
+
+  SubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref Subnet, RouteTableId: !Ref Routes }
+
+  OutboundOnly:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: No way in, HTTPS out
+      VpcId: !Ref Vpc
+      SecurityGroupEgress: [{ IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0 }]
+
+  GeneratorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: ec2.amazonaws.com }, Action: sts:AssumeRole }]
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"]
+      Policies:
+        - PolicyName: generator
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - { Effect: Allow, Action: s3:GetObject, Resource: !Sub "arn:${AWS::Partition}:s3:::${CodeBucket}/bin/*" }
+              - { Effect: Allow, Action: s3:PutObject, Resource: !Sub "arn:${AWS::Partition}:s3:::${CodeBucket}/results/*" }
+              - { Effect: Allow, Action: dynamodb:Scan, Resource: !GetAtt Table.Arn }
+              # To read the token, so that it is never typed or logged.
+              - { Effect: Allow, Action: lambda:GetFunctionConfiguration, Resource: !GetAtt Api.Arn }
+
+  GeneratorProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: { Roles: [!Ref GeneratorRole] }
+
+  Generator:
+    Type: AWS::EC2::Instance
+    DependsOn: [DefaultRoute, SubnetRoutes]
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref GeneratorProfile
+      SubnetId: !Ref Subnet
+      SecurityGroupIds: [!Ref OutboundOnly]
+      InstanceInitiatedShutdownBehavior: terminate
+      PropagateTagsToVolumeOnCreation: true
+      MetadataOptions: { HttpTokens: required }
+      Tags: [{ Key: Name, Value: !Sub "${AWS::StackName}-generator" }, { Key: Project, Value: !Ref "AWS::StackName" }]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          shutdown -h +${GeneratorMinutes}
+          mkdir -p /opt/lab
+          cat > /opt/lab/env <<EOF
+          export AWS_REGION=${AWS::Region}
+          export BUCKET=${CodeBucket}
+          export API_FUNCTION=${Api}
+          export API_URL=${ApiUrl.FunctionUrl}
+          export TABLE_NAME=${Table}
+          EOF
+
+  # Budget -------------------------------------------------------------------
+  Budget:
+    Type: AWS::Budgets::Budget
+    Condition: HasEmail
+    Properties:
+      Budget:
+        BudgetName: !Ref "AWS::StackName"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: 5, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+
+Outputs:
+  ApiFunction: { Value: !Ref Api }
+  WorkerFunction: { Value: !Ref Worker }
+  ApiUrl: { Value: !GetAtt ApiUrl.FunctionUrl }
+  Table: { Value: !Ref Table }
+  Queue: { Value: !Ref Events }
+  DeadLetters: { Value: !Ref DeadLetters }
+  GeneratorId: { Value: !Ref Generator }
