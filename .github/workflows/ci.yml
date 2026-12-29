@@ -5,7 +5,7 @@ permissions: { contents: read }
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
@@ -28,4 +28,5 @@ jobs:
       - run: pipx run cfn-lint infra/aws/template.yaml
       - run: az bicep build --file infra/azure/main.bicep --stdout >/dev/null
       - run: infra/azure/test-local.sh
-      - run: shellcheck --severity=warning scripts/*.sh infra/aws/*.sh infra/azure/*.sh
+      - run: infra/gcp/test-local.sh
+      - run: shellcheck --severity=warning scripts/*.sh infra/aws/*.sh infra/azure/*.sh infra/gcp/*.sh

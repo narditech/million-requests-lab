@@ -1,6 +1,6 @@
 // Package backend opens the queue and the store that the environment names.
 // The API, the worker and verify share it, so the same programs run on this
-// machine and on Azure. AWS Lambda has its own programs.
+// machine, on Azure and on Google Cloud. AWS Lambda has its own programs.
 package backend
 
 import (
@@ -8,6 +8,8 @@ import (
 	"os"
 	"time"
 
+	"cloud.google.com/go/firestore"
+	"cloud.google.com/go/pubsub/v2"
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/policy"
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
 	"github.com/Azure/azure-sdk-for-go/sdk/data/azcosmos"
@@ -20,8 +22,9 @@ import (
 	"github.com/narditech/million-requests-lab/internal/store"
 )
 
-// Queue opens Service Bus when SERVICEBUS_NAMESPACE is set, and Redis otherwise.
-// Service Bus takes the lease from the lock duration of the queue, not from here.
+// Queue opens Service Bus when SERVICEBUS_NAMESPACE is set, Pub/Sub when
+// PUBSUB_PROJECT is set, and Redis otherwise. In the cloud the lease is a setting
+// of the queue, and the one given here is not used.
 func Queue(ctx context.Context, consumer string, lease time.Duration, conns int) (queue.Queue, func(), error) {
 	if ns := os.Getenv("SERVICEBUS_NAMESPACE"); ns != "" {
 		cred, err := azidentity.NewDefaultAzureCredential(nil)
@@ -38,6 +41,14 @@ func Queue(ctx context.Context, consumer string, lease time.Duration, conns int)
 		}
 		return q, func() { _ = q.Close() }, nil
 	}
+	if project := os.Getenv("PUBSUB_PROJECT"); project != "" {
+		client, err := pubsub.NewClient(ctx, project)
+		if err != nil {
+			return nil, nil, err
+		}
+		q := queue.NewPubSub(client, env.String("PUBSUB_TOPIC", "events"), env.String("PUBSUB_SUBSCRIPTION", "events"))
+		return q, func() { q.Close(); _ = client.Close() }, nil
+	}
 	q, err := queue.NewRedis(ctx, env.String("REDIS_ADDR", "localhost:6379"), env.String("STREAM", "events"), consumer, lease, conns)
 	if err != nil {
 		return nil, nil, err
@@ -51,8 +62,9 @@ type DB interface {
 	store.Scanner
 }
 
-// Store opens Cosmos DB when COSMOS_ENDPOINT is set, DynamoDB when TABLE_NAME
-// is set, and PostgreSQL otherwise.
+// Store opens Cosmos DB when COSMOS_ENDPOINT is set, Firestore when
+// FIRESTORE_PROJECT is set, DynamoDB when TABLE_NAME is set, and PostgreSQL
+// otherwise.
 func Store(ctx context.Context, conns int) (DB, func(), error) {
 	if endpoint := os.Getenv("COSMOS_ENDPOINT"); endpoint != "" {
 		client, err := cosmos(endpoint)
@@ -64,6 +76,13 @@ func Store(ctx context.Context, conns int) (DB, func(), error) {
 			return nil, nil, err
 		}
 		return store.NewCosmos(c), func() {}, nil
+	}
+	if project := os.Getenv("FIRESTORE_PROJECT"); project != "" {
+		client, err := firestore.NewClient(ctx, project)
+		if err != nil {
+			return nil, nil, err
+		}
+		return store.NewFirestore(client, env.String("FIRESTORE_COLLECTION", "events")), func() { _ = client.Close() }, nil
 	}
 	if table := os.Getenv("TABLE_NAME"); table != "" {
 		cfg, err := config.LoadDefaultConfig(ctx)
