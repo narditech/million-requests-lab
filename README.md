@@ -7,8 +7,8 @@ This is a learning project by Francisco Nardi Filho (Nardi Tech). Events, accoun
 and amounts are fictional.
 
 **Status:** the local version runs and was measured. The [AWS version](infra/aws/README.md)
-is written and passes against an emulator, and has not been deployed. Azure and Google
-Cloud are planned in [docs/cloud-plan.md](docs/cloud-plan.md).
+took a first run of 10,000 requests in a real account, and nothing larger yet. Azure and
+Google Cloud are planned in [docs/cloud-plan.md](docs/cloud-plan.md).
 
 ## This is not Big Data
 
@@ -78,7 +78,8 @@ Time from 202 to the row being stored: with the database frozen, up to 10.2 s in
 - Capacity. The generator competes with the server for the same 4 vCPUs, so the limit
   near 8,000 per second belongs to this machine as a whole.
 - Network. Everything is on one host.
-- Any cloud. Nothing here says how AWS, Azure or Google Cloud behave.
+- Any cloud. These numbers are local. The [first AWS run](infra/aws/README.md#first-run-10000-requests)
+  was small and is reported apart.
 - A failure of Redis or of the whole machine. Neither was tested.
 
 Raw output is in [results/](results).

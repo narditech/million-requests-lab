@@ -1,0 +1,12 @@
+{
+  "run": "small",
+  "accepted_events": 9800,
+  "stored_events": 9800,
+  "accepted_but_not_stored": 0,
+  "stored_but_never_accepted": 0,
+  "stored_twice": 0,
+  "wrong_amount": 0,
+  "accepted_to_stored": { "p50_ms": 13369.343, "p95_ms": 28835.839, "p99_ms": 34078.719, "p999_ms": 35924.28, "max_ms": 35924.28 },
+  "drain_seconds": 7.890716,
+  "stored_per_second": 73.79863225380217
+}

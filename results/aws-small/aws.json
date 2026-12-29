@@ -1,0 +1,5 @@
+{
+  "api": { "Invocations": 10000, "Throttles": 152, "Errors": 0, "ConcurrentExecutions": 10, "ColdStarts": 9 },
+  "worker": { "Invocations": 1009, "Throttles": 40, "Errors": 0, "ConcurrentExecutions": 3, "ColdStarts": 1 },
+  "dead_letters": 0
+}
