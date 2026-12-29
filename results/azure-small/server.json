@@ -1,0 +1,18 @@
+{
+  "run": "azure-small",
+  "accepted_events": 9800,
+  "stored_events": 9800,
+  "accepted_but_not_stored": 0,
+  "stored_but_never_accepted": 0,
+  "stored_twice": 0,
+  "wrong_amount": 0,
+  "accepted_to_stored": {
+    "p50_ms": 57.343,
+    "p95_ms": 186.367,
+    "p99_ms": 249.855,
+    "p999_ms": 1179.647,
+    "max_ms": 1379.968
+  },
+  "drain_seconds": 0.028067,
+  "stored_per_second": 78.45497182966162
+}

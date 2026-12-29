@@ -2,6 +2,7 @@
 # The whole life of the lab on Azure. See README.md in this directory.
 #   lab.sh plan                          what would be created, and the subscription. Changes nothing.
 #   lab.sh up                            create everything, and test the queue adapter
+#   lab.sh contract                      repeat only the test of the queue adapter
 #   lab.sh load <name> <requests> <rate> run one test and download the results
 #   lab.sh fetch <name>                  download the results again, for example after a lost session
 #   lab.sh down                          delete everything, then check
@@ -10,8 +11,9 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 
-LOCATION=${LOCATION:-northcentralus}
+LOCATION=${LOCATION:-belgiumcentral}
 project=million-requests-lab
+group=${GROUP:-$project}
 out=$root/bin/azure
 crane_version=v0.20.6
 app_base=mcr.microsoft.com/azurelinux/distroless/base:3.0
@@ -57,7 +59,7 @@ plan() {
   done
   cat <<TEXT
 
-"up" creates one resource group, $project, with:
+"up" creates one resource group, $group, with:
   1 container registry (Basic), 1 Service Bus namespace (Basic) with 2 queues
   1 Cosmos DB account (serverless) with 1 container of rows
   1 storage account with a file share for the results, 1 managed identity
@@ -94,10 +96,10 @@ push() {
   crane append --platform linux/amd64 --base "$1" --new_layer "$2" --new_tag "$3" ${INSECURE:+--insecure}
 }
 
-output() { az deployment group show --resource-group "$project" --name "$project" --query "properties.outputs.$1.value" --output tsv; }
+output() { az deployment group show --resource-group "$group" --name "$project" --query "properties.outputs.$1.value" --output tsv; }
 
 deploy() {
-  az deployment group create --resource-group "$project" --name "$project" --template-file "$here/main.bicep" \
+  az deployment group create --resource-group "$group" --name "$project" --template-file "$here/main.bicep" \
     --parameters suffix="$suffix" location="$LOCATION" minReplicas="${MIN_REPLICAS:-1}" "$@" --output none
 }
 
@@ -108,7 +110,7 @@ up() {
   build
   local p server app generator try
   for p in "${providers[@]}"; do az provider register --namespace "$p" --wait --output none; done
-  az group create --name "$project" --location "$LOCATION" --tags "Project=$project" --output none
+  az group create --name "$group" --location "$LOCATION" --tags "Project=$project" --output none
   say "creating the registry, the queue and the database, several minutes"
   deploy
   server=$(output registryServer)
@@ -152,13 +154,18 @@ smoke() {
 
 # run_job <run> <requests> <rate>. Waits, and fails if the job does.
 run_job() {
-  local execution status=Unknown
-  az containerapp job update --resource-group "$project" --name mrl-generator \
+  local execution status=Unknown try
+  # A new job can take a minute to be visible.
+  for try in $(seq 12); do
+    az containerapp job show --resource-group "$group" --name mrl-generator --output none 2>/dev/null && break
+    sleep 10
+  done
+  az containerapp job update --resource-group "$group" --name mrl-generator \
     --set-env-vars "RUN=$1" "REQUESTS=$2" "RATE=$3" --output none
-  execution=$(az containerapp job start --resource-group "$project" --name mrl-generator --query name --output tsv)
+  execution=$(az containerapp job start --resource-group "$group" --name mrl-generator --query name --output tsv)
   say "running as $execution. If this session closes, the test goes on: use lab.sh fetch"
   while sleep 10; do
-    status=$(az containerapp job execution show --resource-group "$project" --name mrl-generator \
+    status=$(az containerapp job execution show --resource-group "$group" --name mrl-generator \
       --job-execution-name "$execution" --query properties.status --output tsv 2>/dev/null) || status=Unknown
     case $status in
       Succeeded) return 0 ;;
@@ -192,7 +199,7 @@ load() {
 
 download() {
   local key
-  key=$(az storage account keys list --resource-group "$project" --account-name "$(output storageName)" --query '[0].value' --output tsv)
+  key=$(az storage account keys list --resource-group "$group" --account-name "$(output storageName)" --query '[0].value' --output tsv)
   mkdir -p "$root/results/$1"
   AZURE_STORAGE_KEY=$key az storage file download-batch --account-name "$(output storageName)" \
     --source results --pattern "$1/*" --destination "$root/results" --output none --only-show-errors
@@ -218,7 +225,7 @@ metrics() {
   measure() {
     local field=${5,,} filter=()
     [[ -z ${6:-} ]] || filter=(--filter "$6")
-    value=$(az monitor metrics list --resource-group "$project" --resource-type "$2" --resource "$3" --metrics "$4" \
+    value=$(az monitor metrics list --resource-group "$group" --resource-type "$2" --resource "$3" --metrics "$4" \
       --aggregation "$5" --interval PT1M --start-time "$from" --end-time "$to" "${filter[@]}" --output json |
       jq "[.value[].timeseries[].data[].$field | select(. != null)] | if length == 0 then null elif \"$5\" == \"Maximum\" then max else add end") || value=null
     all=$(jq --arg k "$1" --argjson v "${value:-null}" '.[$k] = $v' <<<"$all")
@@ -231,16 +238,16 @@ metrics() {
   measure queue_throttled_requests $bus "$(output busName)" ThrottledRequests Total
   measure cosmos_request_units $db "$(output cosmosName)" TotalRequestUnits Total
   measure cosmos_throttled_requests $db "$(output cosmosName)" TotalRequests Count "StatusCode eq '429'"
-  value=$(az servicebus queue show --resource-group "$project" --namespace-name "$(output busName)" --name events \
+  value=$(az servicebus queue show --resource-group "$group" --namespace-name "$(output busName)" --name events \
     --query countDetails.deadLetterMessageCount --output tsv) || value=null
   jq --argjson v "${value:-null}" '.dead_letters = $v' <<<"$all" >"$dir/azure.json"
 }
 
 down() {
-  confirm "This deletes the resource group $project, with every result that was not downloaded."
-  if [[ $(az group exists --name "$project") == true ]]; then
+  confirm "This deletes the resource group $group, with every result that was not downloaded."
+  if [[ $(az group exists --name "$group") == true ]]; then
     say "deleting, several minutes"
-    az group delete --name "$project" --yes || say "the group was not fully deleted. The check below shows what is left."
+    az group delete --name "$group" --yes || say "the group was not fully deleted. The check below shows what is left."
   fi
   check
 }
@@ -279,9 +286,10 @@ check() {
 
 case ${1:-} in
   plan | up | down | check) "$1" ;;
+  contract) run_job contract 0 0 ;;
   load) shift; load "$@" ;;
   fetch) [[ -n ${2:-} ]] || die "usage: lab.sh fetch <name>"; fetch "$2" ;;
   build) build ;; # used by test-local.sh
   push) shift; push "$@" ;;
-  *) sed -n '2,9p' "$0"; exit 2 ;;
+  *) sed -n '2,10p' "$0"; exit 2 ;;
 esac

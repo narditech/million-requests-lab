@@ -1,0 +1,36 @@
+{
+  "config": {
+    "url": "https://<app-url>/v1/events",
+    "run": "azure-small",
+    "requests": 10000,
+    "rate_per_second": 80,
+    "dup_every": 50,
+    "connections": 512,
+    "retries": 5,
+    "timeout_ns": 10000000000
+  },
+  "started_at": "2026-12-29T22:53:02.111576802Z",
+  "seconds": 124.998164334,
+  "achieved_rate_per_second": 80.00117484349296,
+  "unique_events": 9800,
+  "attempts": 10000,
+  "accepted_requests": 10000,
+  "failed_requests": 0,
+  "outcomes_per_attempt": {
+    "202": 10000
+  },
+  "latency_from_schedule": {
+    "p50_ms": 11.263,
+    "p95_ms": 18.175,
+    "p99_ms": 30.975,
+    "p999_ms": 1130.495,
+    "max_ms": 1303.742
+  },
+  "latency_service_time": {
+    "p50_ms": 10.623,
+    "p95_ms": 17.407,
+    "p99_ms": 30.207,
+    "p999_ms": 1114.111,
+    "max_ms": 1303.205
+  }
+}

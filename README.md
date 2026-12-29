@@ -6,10 +6,9 @@ minutes instead of a day, and how do you prove that nothing was lost?
 This is a learning project by Francisco Nardi Filho (Nardi Tech). Events, accounts
 and amounts are fictional.
 
-**Status:** the local version runs and was measured. The [AWS version](infra/aws/README.md)
-took a first run of 10,000 requests in a real account, and nothing larger yet. The
-[Azure version](infra/azure/README.md) is written and has not run in an account. Google Cloud
-is planned in [docs/cloud-plan.md](docs/cloud-plan.md).
+**Status:** the local version runs and was measured. The [AWS](infra/aws/README.md)
+and [Azure](infra/azure/README.md) versions each took a first run of 10,000 requests in a
+real account, and nothing larger yet. Google Cloud is planned in [docs/cloud-plan.md](docs/cloud-plan.md).
 
 ## This is not Big Data
 

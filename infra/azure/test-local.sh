@@ -85,4 +85,5 @@ docker run --rm "${settings[@]}" -v "$tmp/results:/results" -e API_URL=http://la
 jq -c '{rate: .achieved_rate_per_second, outcomes: .outcomes_per_attempt}' "$tmp/results/azure-emulated/client.json"
 jq -c . "$tmp/results/azure-emulated/server.json"
 jq -e '.accepted_but_not_stored == 0 and .stored_twice == 0 and .wrong_amount == 0' "$tmp/results/azure-emulated/server.json" >/dev/null
+grep -q '"stored_events"' "$tmp/results/azure-emulated/log.txt" # the log survives the end of the container
 echo "passed"

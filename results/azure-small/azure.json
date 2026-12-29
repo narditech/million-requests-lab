@@ -1,0 +1,10 @@
+{
+  "api_requests": 9930,
+  "api_replicas_max": 2.0,
+  "worker_replicas_max": 1.0,
+  "queue_messages_in": 10000,
+  "queue_throttled_requests": 0,
+  "cosmos_request_units": 55019.503632318614,
+  "cosmos_throttled_requests": null,
+  "dead_letters": 0
+}
