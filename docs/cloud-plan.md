@@ -1,7 +1,8 @@
 # Cloud plan: AWS, Azure and Google Cloud, with Oracle Cloud mapped but not measured
 
 The AWS version took [one run of 10,000 requests](../infra/aws/README.md#first-run-10000-requests),
-which does not meet the rules below yet. Azure and Google Cloud are only planned. Limits and prices were read from the official pages linked below
+which does not meet the rules below yet. The [Azure version](../infra/azure) is written and
+has not run. Google Cloud is only planned. Limits and prices were read from the official pages linked below
 on December 29, 2026. They change, and some of the pages were served from a copy
 a few weeks old, so read them again before you deploy.
 
@@ -43,11 +44,12 @@ ones accepted when each account was opened.
 | Queue | SQS standard | Service Bus queue | Pub/Sub, pull subscription | Queue |
 | Worker | Lambda, SQS trigger | Container Apps, scaled by queue length | Cloud Run worker | Container Instance |
 | One row per event id | DynamoDB, conditional put | Cosmos DB, create item | Firestore, create document | NoSQL Database, put if absent |
-| Logs | CloudWatch | Log Analytics | Cloud Logging | Logging |
-| Region | us-east-1 | East US | us-east1 | not applicable |
+| Logs | CloudWatch | none kept, read live | Cloud Logging | Logging |
+| Region | us-east-1 | North Central US | us-east1 | not applicable |
 
-Regions are on the US east coast because the prices below are for US regions and
-Google's free egress and VM only exist there. The load generator runs in the same
+Regions are in the eastern half of the US because the prices below are for US regions and
+Google's free egress and VM only exist there. The Azure
+subscription used here accepts five regions, and North Central US is the only one in the US. The load generator runs in the same
 region as the target, so distance to the reader does not matter.
 
 ## What makes the comparison fair
@@ -58,7 +60,8 @@ region as the target, so distance to the reader does not matter.
    stored exactly once.
 3. **Generator inside the region**, on a VM with at least 2 vCPUs, with a check
    that it can send twice the target rate to a stub. Otherwise the test measures
-   the generator, or a home internet connection.
+   the generator, or a home internet connection. On Azure it is a Container Apps job
+   of 2 vCPUs, not a VM.
 4. **Same ladder:** 10,000, then 100,000, then 1,000,000 requests. Move up only
    when the previous step lost nothing and the bill matches the estimate.
 5. **Three runs per step**, at different hours. Report all three.
@@ -102,7 +105,7 @@ One run of 1,000,000 requests: 1,000,000 API calls, 1,000,000 queue sends and
 | SQS | [1M requests](https://aws.amazon.com/sqs/pricing/) | about 1.2M calls: send one by one, receive and delete by 10 | $0.08 at [$0.40 per million](https://docs.aws.amazon.com/solutions/latest/data-transfer-hub/cost.html) |
 | DynamoDB | [25 write units, provisioned only](https://aws.amazon.com/dynamodb/pricing/) | 1M on-demand writes at $0.625 per million | $0.63 |
 | Container Apps | [2M requests, 180,000 vCPU-s, 360,000 GiB-s](https://learn.microsoft.com/en-us/azure/container-apps/billing) | 1M requests | $0 |
-| Service Bus | [13M operations, first 12 months only](https://azure.microsoft.com/en-gb/pricing/free-services) | about 3M operations | $0 while the 12 months last |
+| Service Bus Basic | none | about 3M operations | about $0.15 |
 | Cosmos DB serverless | [none: the free tier excludes serverless](https://learn.microsoft.com/en-us/azure/cosmos-db/free-tier) | [5 RU](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost) or more per write, at [$0.25 per million RU](https://learn.microsoft.com/en-us/azure/cosmos-db/understand-your-bill) | from $1.25 |
 | Cloud Run | [2M requests, 180,000 vCPU-s, 360,000 GiB-s](https://docs.cloud.google.com/free/docs/free-cloud-features) | 1M requests | $0 |
 | Pub/Sub | [10 GiB](https://cloud.google.com/pubsub/pricing) | about 2 GB: each request counts as 1 KB or more | $0 |

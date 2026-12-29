@@ -14,10 +14,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/aws/aws-sdk-go-v2/config"
-	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
-
-	"github.com/narditech/million-requests-lab/internal/env"
+	"github.com/narditech/million-requests-lab/internal/backend"
 	"github.com/narditech/million-requests-lab/internal/event"
 	"github.com/narditech/million-requests-lab/internal/hist"
 	"github.com/narditech/million-requests-lab/internal/load"
@@ -81,7 +78,7 @@ func run(ctx context.Context, dir string, idle, every time.Duration) (Report, er
 		return Report{}, fmt.Errorf("read accepted.bin: %w", err)
 	}
 
-	db, closeDB, err := open(ctx)
+	db, closeDB, err := backend.Store(ctx, 2)
 	if err != nil {
 		return Report{}, err
 	}
@@ -103,22 +100,6 @@ func run(ctx context.Context, dir string, idle, every time.Duration) (Report, er
 		}
 		time.Sleep(every)
 	}
-}
-
-// open picks DynamoDB when TABLE_NAME is set, and PostgreSQL otherwise.
-func open(ctx context.Context) (store.Scanner, func(), error) {
-	if table := os.Getenv("TABLE_NAME"); table != "" {
-		cfg, err := config.LoadDefaultConfig(ctx)
-		if err != nil {
-			return nil, nil, err
-		}
-		return store.NewDynamoDB(dynamodb.NewFromConfig(cfg), table), func() {}, nil
-	}
-	db, err := store.NewPostgres(ctx, env.String("DATABASE_URL", "postgres://lab:lab@localhost:5432/lab"), 2)
-	if err != nil {
-		return nil, nil, err
-	}
-	return db, db.Close, nil
 }
 
 func compare(ctx context.Context, db store.Scanner, client load.Result, accepted load.Accepted) (Report, error) {

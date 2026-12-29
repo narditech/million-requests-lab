@@ -11,10 +11,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/narditech/million-requests-lab/internal/backend"
 	"github.com/narditech/million-requests-lab/internal/env"
 	"github.com/narditech/million-requests-lab/internal/ingest"
-	"github.com/narditech/million-requests-lab/internal/queue"
-	"github.com/narditech/million-requests-lab/internal/store"
 )
 
 func main() {
@@ -30,21 +29,20 @@ func run() error {
 
 	name := env.String("WORKER_NAME", "worker")
 	parallel, size := env.Int("PARALLEL", 4), env.Int("BATCH", 100)
-	s, err := store.NewPostgres(ctx, env.String("DATABASE_URL", "postgres://lab:lab@localhost:5432/lab"), int32(parallel))
+	s, closeStore, err := backend.Store(ctx, parallel)
 	if err != nil {
 		return err
 	}
-	defer s.Close()
+	defer closeStore()
 
 	in := &ingest.Ingest{Store: s}
 	var wg sync.WaitGroup
 	for i := range parallel {
-		q, err := queue.NewRedis(ctx, env.String("REDIS_ADDR", "localhost:6379"), env.String("STREAM", "events"),
-			fmt.Sprintf("%s-%d", name, i), env.Duration("LEASE", 10*time.Second), 2)
+		q, closeQueue, err := backend.Queue(ctx, fmt.Sprintf("%s-%d", name, i), env.Duration("LEASE", 10*time.Second), 2)
 		if err != nil {
 			return err
 		}
-		defer q.Close()
+		defer closeQueue()
 		wg.Go(func() { _ = q.Consume(ctx, size, in.Handle) })
 	}
 	slog.Info("worker consuming", "name", name, "parallel", parallel, "batch", size)

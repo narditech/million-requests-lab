@@ -26,4 +26,6 @@ jobs:
       - run: docker compose down --volumes
       - run: scripts/run.sh queue 20000 500 ci
       - run: pipx run cfn-lint infra/aws/template.yaml
-      - run: shellcheck --severity=warning scripts/*.sh infra/aws/*.sh
+      - run: az bicep build --file infra/azure/main.bicep --stdout >/dev/null
+      - run: infra/azure/test-local.sh
+      - run: shellcheck --severity=warning scripts/*.sh infra/aws/*.sh infra/azure/*.sh
