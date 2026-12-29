@@ -1,0 +1,22 @@
+{
+  "config": {
+    "url": "https://<function-url>/v1/events",
+    "run": "small",
+    "requests": 10000,
+    "rate_per_second": 80,
+    "dup_every": 50,
+    "connections": 512,
+    "retries": 5,
+    "timeout_ns": 10000000000
+  },
+  "started_at": "2026-12-29T19:15:44.528548228Z",
+  "seconds": 125.004184807,
+  "achieved_rate_per_second": 79.99732181318156,
+  "unique_events": 9800,
+  "attempts": 10152,
+  "accepted_requests": 10000,
+  "failed_requests": 0,
+  "outcomes_per_attempt": { "202": 10000, "429": 152 },
+  "latency_from_schedule": { "p50_ms": 17.663, "p95_ms": 25.855, "p99_ms": 68.607, "p999_ms": 339.967, "max_ms": 631.112 },
+  "latency_service_time": { "p50_ms": 16.895, "p95_ms": 23.551, "p99_ms": 43.519, "p999_ms": 91.135, "max_ms": 434.074 }
+}

@@ -1,8 +1,7 @@
 # Cloud plan: AWS, Azure and Google Cloud, with Oracle Cloud mapped but not measured
 
-Nothing in this document has been deployed. The local version is the only one
-that has run. The AWS version is [written](../infra/aws/README.md) and tested
-against an emulator. Azure and Google Cloud are only planned. Limits and prices were read from the official pages linked below
+The AWS version took [one run of 10,000 requests](../infra/aws/README.md#first-run-10000-requests),
+which does not meet the rules below yet. Azure and Google Cloud are only planned. Limits and prices were read from the official pages linked below
 on December 29, 2026. They change, and some of the pages were served from a copy
 a few weeks old, so read them again before you deploy.
 
@@ -77,8 +76,8 @@ region as the target, so distance to the reader does not matter.
   1 KB write) they take at least 83 minutes. Firestore gives 20,000 free writes a
   day. Comparing those compares quotas, not services. The measured runs use
   on-demand capacity and pay for it.
-- **New account limits.** AWS gives new accounts a lower Lambda concurrency and
-  does not publish the number. A Google trial cannot ask for more quota.
+- **New account limits.** AWS gives new accounts a lower Lambda concurrency. The
+  account used here got 10 instead of 1,000, which is 100 requests per second. A Google trial cannot ask for more quota.
 - **One region, one day, one payload.** The result is about this workload.
 
 ## Metrics

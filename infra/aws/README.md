@@ -1,7 +1,36 @@
 # The lab on AWS
 
-**Status:** written and tested against an emulator on December 29, 2026. It has never
-been deployed to a real account, so there are no AWS numbers yet.
+**Status:** deployed once to a real account on December 29, 2026, in us-east-2. It took
+10,000 requests, lost nothing, and was deleted. The larger steps have not run.
+
+## First run: 10,000 requests
+
+A new account on the Free plan, with a Lambda concurrency limit of **10**. That caps the
+API and the worker together at 100 requests per second, so the load was 80 per second
+for 125 seconds. One run, not three.
+
+| | |
+|---|---:|
+| Requests accepted | 10,000 of 10,000 |
+| Unique events accepted and stored (2% are duplicates on purpose) | 9,800 and 9,800 |
+| Lost, stored twice, wrong amount, dead letters | 0 |
+| Answers 429, all accepted on a retry | 152 |
+| API latency from the scheduled time, p50 / p95 / p99 | 17.7 / 25.9 / 68.6 ms |
+| Slowest request | 631 ms |
+| Accepted to stored, p50 / p99 | 13.4 / 34.1 s |
+| Cold starts, API / worker | 9 / 1 |
+
+- **Callers were fast and the data was late.** Half of the events took more than 13
+  seconds to reach the table. The worker was not busy: 1,009 calls of 9 ms on average
+  are under 10 seconds of work in more than two minutes. It was allowed 2 instances and
+  was throttled 40 times, because it shares the limit of 10 with the API. The likely
+  cause is the queue trigger backing off after those throttles. This run does not prove
+  it, and a run with a higher limit would.
+- **These numbers describe the account limit, not AWS.** Do not compare them with the
+  local version, which ran at 4,000 per second.
+
+Raw output: [results/aws-small](../../results/aws-small). The function URL was taken out
+of `client.json`, and it no longer exists.
 
 ```mermaid
 flowchart LR
@@ -19,13 +48,15 @@ halfway, the stack can still be deleted.
 
 ## Run it
 
-In [CloudShell](https://docs.aws.amazon.com/cloudshell/latest/userguide/welcome.html),
-in us-east-1. It is already signed in, so no key is created or copied.
+Use [CloudShell](https://docs.aws.amazon.com/cloudshell/latest/userguide/welcome.html). It
+is already signed in, so no key is created or copied. Some new accounts accept only one
+region: open CloudShell there and set `AWS_REGION` to it. The default is us-east-1. Without
+Go, `up` builds in Docker first, which took 7 minutes in CloudShell.
 
 ```bash
 infra/aws/lab.sh plan                     # account plan, credits and limits. Changes nothing
 infra/aws/lab.sh up                       # asks first, then creates everything
-infra/aws/lab.sh load small 10000 100     # name, requests, requests per second. Asks first
+infra/aws/lab.sh load small 10000 80      # name, requests, requests per second. Asks first
 infra/aws/lab.sh load medium 100000 1000
 infra/aws/lab.sh load million 1000000 4000
 infra/aws/lab.sh down                     # deletes everything, then checks
@@ -73,8 +104,10 @@ cover is billed.
   concurrency limit](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html).
   With the usual 1,000 that is 10,000. New accounts
   [start lower](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html),
-  and AWS does not say how much. `load` refuses a rate that the account cannot take,
-  because the result would be a wall of 429 and say nothing about the service.
+  and that page does not say how much. `load` refuses a rate that the account cannot take,
+  because the result would be a wall of 429 and say nothing about the service. The
+  account of the first run had 10, which is 100 requests per second. The two larger
+  steps above need a higher limit, which can be requested in Service Quotas.
 - **DynamoDB.** A new on-demand table takes
   [4,000 writes per second](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html).
   Above that the queue grows until the table adapts.
@@ -89,12 +122,14 @@ the questions fails. `lab.sh check` repeats only that part, in one region.
 As a last resort, the EC2 machine terminates itself after 3 hours. It is the only part
 that costs money while idle in any meaningful way.
 
-## What was tested, and what only a real account can show
+## What the emulator shows, and what only a real account can
 
 `infra/aws/test-local.sh` runs everything against LocalStack 4.9 with fake keys: it
 creates the stack, sends 300 events through the function URL, SQS and the worker to
 DynamoDB, verifies each one, deletes everything, and makes sure that the check fails
 for a running lab, for one forgotten table and when it cannot look.
+
+The first run covered the right column, except cost: billing data comes a day later.
 
 | Shown by the emulator | Only in a real account |
 |---|---|
