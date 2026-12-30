@@ -1,20 +1,32 @@
 ---
-title: "million-requests-lab, part 1: a million requests, and proof that none was lost"
-slug: million-requests-lab-1-prove-nothing-was-lost
-date: 2026-12-30
-summary: "The same Go code on one machine, on AWS, on Azure and on Google Cloud. What a million requests in four minutes do to a small payments-style API, how every accepted event is checked against the database, and why three clouds side by side are still not a ranking."
+title: "million-requests-lab, part 1: the same million requests on AWS, Azure and Google Cloud"
+slug: million-requests-lab-1-same-code-three-clouds
+date: 2027-01-05
+summary: "One Go service, three clouds, and a million requests on each in about four minutes. Nothing was lost in any of them. The waiting was very different, and one account limit was enough to turn the comparison around."
 series: million-requests-lab
 part: 1
 repo: https://github.com/narditech/million-requests-lab
 ---
 
-# A million requests, and proof that none was lost
+People who work with cloud compare providers all the time. I am not sure that many developers do, at least not with their own code. It is easy to know one provider well and the others from their pricing pages.
+
+So I wrote one small service in Go and ran it on AWS, Azure and Google Cloud, each time on the provider's own compute, queue and database. Each cloud took 10,000 requests, then 100,000, then a million in about four minutes.
+
+| One million requests | AWS | Azure | Google Cloud |
+|---|---:|---:|---:|
+| Events lost or stored twice | 0 | 0 | 0 |
+| Typical answer from the API | 15.7 ms | 12.3 s | 18.4 ms |
+| Typical time until the event was stored | 0.4 s | 7.4 min | 8.9 s |
+
+It looks like a ranking, and it is not one. The Azure column is what one small reserved queue unit and a serverless database did with a load that was too big for them, and I picked both. With 10,000 requests, earlier that day, the picture was the opposite: Azure stored a typical event in 0.057 seconds and AWS needed 13.4. The cause was one limit on a new AWS account. With the limit raised, the same code took 0.039 seconds.
+
+That is what I took from this lab. The first line of the table is about the design of the software, and it was the same everywhere. The other two are mostly about limits and sizes that somebody chose, and you only see them when you run your own code.
+
+## A small system with a strict question
 
 One million requests a day sounds like a lot. It is about 12 per second on average, and about 60 at a peak of five times the average. At 1 KB each, that is 1 GB a day. One API and one database handle it, and calling it big data would be wrong.
 
-The hard version is different: the million arrives in four minutes, part of the system stops in the middle, clients retry, and afterwards someone asks whether every accepted payment is in the database exactly once. This lab is about that question. The events, accounts and amounts are fictional.
-
-I ran the same code in four places: one local machine, AWS, Azure and Google Cloud. Each cloud took 10,000 requests, then 100,000, then a million. No accepted event was lost or stored twice in any run. How long callers waited, and how late the data was, changed a lot from one cloud to another. That looks like a ranking. It is not one, and a good part of this article is about why.
+The hard version is different: the million arrives in four minutes, clients retry, some part of the system fails, and afterwards someone asks whether every accepted payment is in the database exactly once. The events, accounts and amounts here are fictional. The question is not.
 
 <figure class="dgm"><style>
 .dgm{margin:1.6rem 0;padding:1rem;border:1px solid var(--line);border-radius:10px;background:var(--card)}
@@ -173,6 +185,17 @@ Every version was tested on my side first, with emulators and the real images. T
 - **Created does not mean visible.** On Azure and on Google Cloud, a command that ran right after a creation said that the thing did not exist. A new Google project refused every region for about a minute.
 - **The generator can be the slow part.** Before each run it checks that it can send twice the rate. That refused my first 100,000 on AWS, because it was counting the time to open 512 encrypted connections as if it were the server.
 
+## If you compare clouds with your own code
+
+This is the list I wish I had had before the first run:
+
+1. **Read the account limits before the price list.** A new account can be the slowest part of the system.
+2. **Count latency from the moment a request was due.** Otherwise a full system looks only a little slow.
+3. **Measure from accepted to stored too.** With a queue in the middle, the API can look healthy while the data is minutes late.
+4. **Write down the size of everything you reserved.** Without it, the numbers cannot be compared, not even with your own next run.
+5. **Check correctness and speed apart.** Late and lost look the same until something compares every id.
+6. **Delete it, and then check that it is gone.** The next section is about that.
+
 ## Leaving nothing behind
 
 Each cloud has one script with `plan`, `up`, `load`, `down` and `check`. `plan` changes nothing and says what would be created. `down` deletes everything, and `check` then asks whether anything of the lab is left. It fails if it finds something, and also if it could not look, because "I could not check" is not the same as "it is clean".
@@ -184,4 +207,4 @@ Each cloud has one script with `plan`, `up`, `load`, `down` and `check`. `plan` 
 - The start of a run measured apart, to confirm or discard the reading of the middle size.
 - What the bills say, when they arrive, against the list prices in the repository.
 
-The code, the templates and the raw result of every run are in the repository. If a number here does not match a file in `results/`, the file is right.
+The code, the templates and the raw result of every run are in [the repository](https://github.com/narditech/million-requests-lab). If a number here does not match a file in `results/`, the file is right. And if you run it with other sizes, I would like to see your table.
