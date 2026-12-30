@@ -42,7 +42,7 @@ func (r Report) ok() bool { return r.Lost == 0 && r.StoredTwice == 0 && r.WrongA
 func main() {
 	dir := flag.String("dir", "", "directory of the run, such as results/my-run")
 	idle := flag.Duration("idle", 30*time.Second, "give up when nothing new is stored for this long")
-	every := flag.Duration("every", 2*time.Second, "pause between reads; each one reads every row of the run")
+	every := flag.Duration("every", 2*time.Second, "shortest pause between reads; each one reads every row of the run")
 	flag.Parse()
 	rep, err := run(context.Background(), *dir, *idle, *every)
 	if err != nil {
@@ -98,8 +98,18 @@ func run(ctx context.Context, dir string, idle, every time.Duration) (Report, er
 			slog.Info("waiting for the queue to drain", "missing", rep.Lost)
 			last, since = rep.Stored, time.Now()
 		}
-		time.Sleep(every)
+		time.Sleep(pause(rep, every, idle))
 	}
+}
+
+// pause waits until the rest should be stored, at the rate seen so far. A read of
+// every row costs money in most clouds, so a long queue is not read again and again.
+func pause(rep Report, every, idle time.Duration) time.Duration {
+	if rep.StoredPerSec <= 0 {
+		return every
+	}
+	rest := time.Duration(1.1 * float64(rep.Lost) / rep.StoredPerSec * float64(time.Second))
+	return max(every, min(rest, idle*9/10))
 }
 
 func compare(ctx context.Context, db store.Scanner, client load.Result, accepted load.Accepted) (Report, error) {

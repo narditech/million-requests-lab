@@ -1,36 +1,66 @@
 # The lab on AWS
 
-**Status:** deployed once to a real account on December 29, 2026, in us-east-2. It took
-10,000 requests, lost nothing, and was deleted. The larger steps have not run.
+**Status:** ran in a real account on December 29, 2026, in us-east-2: 10,000, then 100,000,
+then 1,000,000 requests. Nothing was lost in any run, and everything was deleted after.
 
-## First run: 10,000 requests
+## A million requests in 250 seconds
 
-A new account on the Free plan, with a Lambda concurrency limit of **10**. That caps the
-API and the worker together at 100 requests per second, so the load was 80 per second
-for 125 seconds. One run, not three.
+One run of each size, in the same table, one after the other. The account is on the Free
+plan and had a Lambda concurrency limit of 1,000.
 
-| | |
-|---|---:|
-| Requests accepted | 10,000 of 10,000 |
-| Unique events accepted and stored (2% are duplicates on purpose) | 9,800 and 9,800 |
-| Lost, stored twice, wrong amount, dead letters | 0 |
-| Answers 429, all accepted on a retry | 152 |
-| API latency from the scheduled time, p50 / p95 / p99 | 17.7 / 25.9 / 68.6 ms |
-| Slowest request | 631 ms |
-| Accepted to stored, p50 / p99 | 13.4 / 34.1 s |
-| Cold starts, API / worker | 9 / 1 |
+| | 10,000 at 80/s | 100,000 at 1,000/s | 1,000,000 at 4,000/s |
+|---|---:|---:|---:|
+| Requests accepted | 10,000 | 100,000 | 1,000,000 |
+| Achieved per second | 80 | 999.8 | 3,999.6 |
+| Unique events accepted and stored | 9,800 | 98,000 | 980,000 |
+| Lost, stored twice, wrong amount, dead letters | 0 | 0 | 0 |
+| Answers 429 | 0 | 0 | 0 |
+| API latency from the scheduled time, p50 | 15.1 ms | 15.9 ms | 15.7 ms |
+| p95 | 21.8 ms | 22.8 ms | 22.0 ms |
+| p99 | 36.4 ms | 45.1 ms | 32.5 ms |
+| Slowest request | 380 ms | 631 ms | 410 ms |
+| Accepted to stored, p50 | 39 ms | 50 ms | 406 ms |
+| Accepted to stored, p99 | 88 ms | 1.1 s | 2.1 s |
+| Accepted to stored, slowest | 0.4 s | 1.8 s | 61.5 s |
+| Functions at the same time, API / worker | 5 / 4 | 443 / 11 | 484 / 101 |
+| Cold starts, API / worker | 4 / 3 | 446 / 11 | 76 / 94 |
+| Batches that failed and came back | 0 | 0 | 61 |
 
-- **Callers were fast and the data was late.** Half of the events took more than 13
-  seconds to reach the table. The worker was not busy: 1,009 calls of 9 ms on average
-  are under 10 seconds of work in more than two minutes. It was allowed 2 instances and
-  was throttled 40 times, because it shares the limit of 10 with the API. The likely
-  cause is the queue trigger backing off after those throttles. This run does not prove
-  it, and a run with a higher limit would.
-- **These numbers describe the account limit, not AWS.** Do not compare them with the
-  local version, which ran at 4,000 per second.
+- **Callers did not feel the size.** From 80 to 4,000 requests per second, the typical
+  answer stayed between 15 and 16 ms.
+- **The data got later.** At 4,000 per second the worker reached its limit of 100 functions,
+  and a write took 0.4 s to happen instead of 0.04 s. The queue was empty 35 seconds after
+  the last request.
+- **DynamoDB refused some writes, and that is why there is a queue.** 61 batches of 10
+  had at least one write that failed four times: 43 with an internal error of the service, and
+  18 because the new table was at its throughput limit. Nobody saw it. The queue gave
+  the messages back after 60 seconds, which is the slowest event of the table above, and
+  the event id made the repetition harmless.
 
-Raw output: [results/aws-small](../../results/aws-small). The function URL was taken out
-of `client.json`, and it no longer exists.
+Raw output: [small](../../results/aws-small-limit-1000), [medium](../../results/aws-medium) and
+[million](../../results/aws-million). The function URL was taken out of `client.json`, and it
+no longer exists.
+
+## First run: 10,000 requests with a limit of 10
+
+The first run, a few hours before, was in the same account while its Lambda concurrency
+limit was **10**. That caps the API and the worker together at 100 requests per second.
+
+| 10,000 requests at 80/s | Limit of 10 | Limit of 1,000 |
+|---|---:|---:|
+| Answers 429, all accepted on a retry | 152 | 0 |
+| API latency from the scheduled time, p50 / p99 | 17.7 / 68.6 ms | 15.1 / 36.4 ms |
+| Accepted to stored, p50 | **13.4 s** | **0.039 s** |
+| Accepted to stored, p99 | 34.1 s | 0.088 s |
+| Lost, stored twice, wrong amount | 0 | 0 |
+
+Same code, same region, same load. Callers were fast both times, and with the low limit the
+data was late by more than 13 seconds. The worker was not busy: 1,009 calls of 9 ms on
+average are under 10 seconds of work in more than two minutes. It was throttled 40 times,
+because it shares the limit with the API, and the queue trigger backed off. The guess
+after the first run was that the limit was the cause, and the second run supports it.
+
+Raw output: [results/aws-small](../../results/aws-small).
 
 ```mermaid
 flowchart LR
@@ -105,12 +135,13 @@ cover is billed.
   With the usual 1,000 that is 10,000. New accounts
   [start lower](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html),
   and that page does not say how much. `load` refuses a rate that the account cannot take,
-  because the result would be a wall of 429 and say nothing about the service. The
-  account of the first run had 10, which is 100 requests per second. The two larger
-  steps above need a higher limit, which can be requested in Service Quotas.
+  because the result would be a wall of 429 and say nothing about the service. This
+  account started with 10, which is 100 requests per second. The two larger steps need
+  more. The request in Service Quotas, from 10 to 1,000, was answered in under four hours.
 - **DynamoDB.** A new on-demand table takes
   [4,000 writes per second](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html).
-  Above that the queue grows until the table adapts.
+  Above that the queue grows until the table adapts. The million was sent at exactly that
+  rate, and a few writes were already refused.
 
 ## How `down` proves that nothing is left
 
@@ -129,7 +160,7 @@ creates the stack, sends 300 events through the function URL, SQS and the worker
 DynamoDB, verifies each one, deletes everything, and makes sure that the check fails
 for a running lab, for one forgotten table and when it cannot look.
 
-The first run covered the right column, except cost: billing data comes a day later.
+The runs covered the right column, except cost: billing data comes a day later.
 
 | Shown by the emulator | Only in a real account |
 |---|---|
