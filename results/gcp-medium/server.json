@@ -1,0 +1,18 @@
+{
+  "run": "gcp-medium",
+  "accepted_events": 98000,
+  "stored_events": 98000,
+  "accepted_but_not_stored": 0,
+  "stored_but_never_accepted": 0,
+  "stored_twice": 0,
+  "wrong_amount": 0,
+  "accepted_to_stored": {
+    "p50_ms": 8.447,
+    "p95_ms": 22.783,
+    "p99_ms": 109.567,
+    "p999_ms": 794.623,
+    "max_ms": 1011.605
+  },
+  "drain_seconds": 0.009119,
+  "stored_per_second": 980.4717932221806
+}

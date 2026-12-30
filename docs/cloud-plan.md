@@ -1,8 +1,8 @@
 # Cloud plan: AWS, Azure and Google Cloud, with Oracle Cloud mapped but not measured
 
-The [AWS](../infra/aws/README.md#first-run-10000-requests) and
-[Azure](../infra/azure/README.md#first-run-10000-requests) versions took one run of 10,000
-requests each, which does not meet the rules below yet. Google Cloud is only planned. Limits and prices were read from the official pages linked below
+The [AWS](../infra/aws/README.md), [Azure](../infra/azure/README.md) and
+[Google Cloud](../infra/gcp/README.md) versions took one run of each size, up to a million
+requests. The rules below ask for three, so the results are not a comparison yet. Limits and prices were read from the official pages linked below
 on December 29, 2026. They change, and some of the pages were served from a copy
 a few weeks old, so read them again before you deploy.
 
@@ -42,10 +42,10 @@ ones accepted when each account was opened.
 |---|---|---|---|---|
 | HTTP API | Lambda with a function URL | Container Apps | Cloud Run | Functions behind API Gateway |
 | Queue | SQS standard | Service Bus queue | Pub/Sub, pull subscription | Queue |
-| Worker | Lambda, SQS trigger | Container Apps, scaled by queue length | Cloud Run worker | Container Instance |
+| Worker | Lambda, SQS trigger | Container Apps, scaled by queue length | Cloud Run worker pool | Container Instance |
 | One row per event id | DynamoDB, conditional put | Cosmos DB, create item | Firestore, create document | NoSQL Database, put if absent |
 | Logs | CloudWatch | none kept, read live | Cloud Logging | Logging |
-| Region | us-east-1, first run in us-east-2 | Belgium Central | us-east1 | not applicable |
+| Region | us-east-2 | Belgium Central | us-east1 | not applicable |
 
 AWS and Google Cloud are in the US because the prices below are for US regions and
 Google's free egress and VM only exist there. The Azure subscription used here accepts five
@@ -81,7 +81,8 @@ not matter.
   day. Comparing those compares quotas, not services. The measured runs use
   on-demand capacity and pay for it.
 - **New account limits.** AWS gives new accounts a lower Lambda concurrency. The
-  account used here got 10 instead of 1,000, which is 100 requests per second. A Google trial cannot ask for more quota.
+  account used here started with 10 instead of 1,000, which is 100 requests per second, and got
+  1,000 after a request. A Google trial cannot ask for more quota.
 - **One region, one day, one payload.** The result is about this workload.
 
 ## Metrics

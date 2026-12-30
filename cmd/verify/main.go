@@ -42,7 +42,7 @@ func (r Report) ok() bool { return r.Lost == 0 && r.StoredTwice == 0 && r.WrongA
 func main() {
 	dir := flag.String("dir", "", "directory of the run, such as results/my-run")
 	idle := flag.Duration("idle", 30*time.Second, "give up when nothing new is stored for this long")
-	every := flag.Duration("every", 2*time.Second, "pause between reads; each one reads every row of the run")
+	every := flag.Duration("every", 2*time.Second, "shortest pause between reads; each one reads every row of the run")
 	flag.Parse()
 	rep, err := run(context.Background(), *dir, *idle, *every)
 	if err != nil {
@@ -83,23 +83,40 @@ func run(ctx context.Context, dir string, idle, every time.Duration) (Report, er
 		return Report{}, err
 	}
 	defer closeDB()
+	return drain(ctx, db, client, accepted, idle, every)
+}
 
-	// Poll until nothing is missing, or until storage has stopped moving.
+// drain polls until nothing is missing, or until storage has stopped moving.
+func drain(ctx context.Context, db store.Scanner, client load.Result, accepted load.Accepted, idle, every time.Duration) (Report, error) {
 	last, since := -1, time.Now()
 	for {
 		rep, err := compare(ctx, db, client, accepted)
 		if err != nil {
 			return Report{}, err
 		}
-		if rep.Lost == 0 || time.Since(since) > idle {
+		if rep.Lost == 0 {
 			return rep, nil
 		}
+		// Look for progress before giving up: the pause and the read can take
+		// longer than idle while events are still being stored.
 		if rep.Stored != last {
 			slog.Info("waiting for the queue to drain", "missing", rep.Lost)
 			last, since = rep.Stored, time.Now()
+		} else if time.Since(since) > idle {
+			return rep, nil
 		}
-		time.Sleep(every)
+		time.Sleep(pause(rep, every, idle))
 	}
+}
+
+// pause waits until the rest should be stored, at the rate seen so far. A read of
+// every row costs money in most clouds, so a long queue is not read again and again.
+func pause(rep Report, every, idle time.Duration) time.Duration {
+	if rep.StoredPerSec <= 0 {
+		return every
+	}
+	rest := time.Duration(1.1 * float64(rep.Lost) / rep.StoredPerSec * float64(time.Second))
+	return max(every, min(rest, idle*9/10))
 }
 
 func compare(ctx context.Context, db store.Scanner, client load.Result, accepted load.Accepted) (Report, error) {
