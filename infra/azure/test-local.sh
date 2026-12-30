@@ -49,7 +49,7 @@ expect error 'can charge you' fake load small 10 1
 subscription AzureForStudents_2018-01-01 On
 expect ok 'spending limit: On' fake plan
 expect error 'stopped, nothing was done' env PATH="$tmp/bin:$PATH" bash -c "echo no | '$lab' up"
-expect error 'above what a shared Service Bus' fake load big 1000 451
+expect error 'above what a Basic Service Bus' fake load big 1000 451
 if grep -Eq 'create|register|update|start|delete' "$tmp/calls"; then echo "something would have changed:"; cat "$tmp/calls"; exit 1; fi
 expect ok 'clean: nothing' fake check
 echo mrl-left >"$tmp/answers/cosmosdb list"
