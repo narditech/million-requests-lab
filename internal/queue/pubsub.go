@@ -6,29 +6,23 @@ import (
 	"time"
 
 	"cloud.google.com/go/pubsub/v2"
-	vkit "cloud.google.com/go/pubsub/v2/apiv1"
-	"cloud.google.com/go/pubsub/v2/apiv1/pubsubpb"
 )
 
 // PubSub is the Google Cloud adapter, on one topic and one subscription. The
-// lease is the acknowledgement deadline of the subscription.
+// lease is the acknowledgement deadline, which the client extends while a batch
+// is being handled.
 type PubSub struct {
+	client       *pubsub.Client
 	publisher    *pubsub.Publisher
-	subscriber   *vkit.SubscriptionAdminClient
-	subscription string // projects/<project>/subscriptions/<name>
+	subscription string
 }
 
-// NewPubSub uses a topic and a subscription that already exist. Consume pulls
-// batches itself, because the streaming client delivers one message at a time.
+// NewPubSub uses a topic and a subscription that already exist.
 func NewPubSub(client *pubsub.Client, topic, subscription string) *PubSub {
 	p := client.Publisher(topic)
 	// Each caller waits for the answer, so a batch should not wait to be full.
 	p.PublishSettings.DelayThreshold = time.Millisecond
-	return &PubSub{
-		publisher:    p,
-		subscriber:   client.SubscriptionAdminClient,
-		subscription: "projects/" + client.Project() + "/subscriptions/" + subscription,
-	}
+	return &PubSub{client: client, publisher: p, subscription: subscription}
 }
 
 // Close sends what is still in memory.
@@ -40,45 +34,83 @@ func (q *PubSub) Publish(ctx context.Context, body []byte) error {
 	return err
 }
 
-// Consume implements Queue.
+type delivery struct {
+	body   []byte
+	result chan error
+}
+
+// Consume implements Queue. The service pushes messages over an open stream, one
+// by one, and they are put together in batches here. An earlier version asked for
+// batches with Pull, and with few requests open at a time some messages waited
+// half a minute.
 func (q *PubSub) Consume(ctx context.Context, size int, h Handler) error {
-	for ctx.Err() == nil {
-		// The service answers when it has something, or empty after a while.
-		res, err := q.subscriber.Pull(ctx, &pubsubpb.PullRequest{Subscription: q.subscription, MaxMessages: int32(size)})
-		if err != nil {
-			if ctx.Err() == nil {
+	sub := q.client.Subscriber(q.subscription)
+	sub.ReceiveSettings.NumGoroutines = 1
+	sub.ReceiveSettings.MaxOutstandingMessages = 2 * size // one batch in hand, one ready
+	arrived := make(chan delivery)
+	stopped := make(chan struct{})
+	defer func() { <-stopped }()
+	go func() {
+		defer close(stopped)
+		for ctx.Err() == nil {
+			err := sub.Receive(ctx, func(ctx context.Context, m *pubsub.Message) {
+				d := delivery{m.Data, make(chan error, 1)}
+				select {
+				case arrived <- d:
+				case <-ctx.Done():
+					m.Nack()
+					return
+				}
+				if <-d.result != nil {
+					m.Nack() // gives it back at once
+					return
+				}
+				m.Ack()
+			})
+			if err != nil && ctx.Err() == nil {
 				slog.Warn("read failed", "err", err)
 				sleep(ctx, 200*time.Millisecond)
 			}
-			continue
 		}
-		if len(res.ReceivedMessages) == 0 {
-			continue
+	}()
+	for {
+		batch := collect(ctx, arrived, size)
+		if len(batch) == 0 {
+			return nil
 		}
-		batch := make([]Message, 0, len(res.ReceivedMessages))
-		ids := make([]string, 0, len(res.ReceivedMessages))
-		for _, m := range res.ReceivedMessages {
-			batch = append(batch, Message{Body: m.Message.Data})
-			ids = append(ids, m.AckId)
+		bodies := make([]Message, len(batch))
+		for i, d := range batch {
+			bodies[i].Body = d.body
 		}
-		q.settle(ctx, ids, h(ctx, batch))
+		err := h(ctx, bodies)
+		if err != nil {
+			slog.Warn("batch not acknowledged, it will come back", "size", len(batch), "err", err)
+		}
+		for _, d := range batch {
+			d.result <- err
+		}
 	}
-	return nil
 }
 
-// settle answers for the whole batch. A deadline of zero gives it back at once.
-// If the answer is lost, the messages come back when the deadline ends.
-func (q *PubSub) settle(ctx context.Context, ids []string, failure error) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-	defer cancel()
-	var err error
-	if failure != nil {
-		slog.Warn("batch not acknowledged, it will come back", "size", len(ids), "err", failure)
-		err = q.subscriber.ModifyAckDeadline(ctx, &pubsubpb.ModifyAckDeadlineRequest{Subscription: q.subscription, AckIds: ids})
-	} else {
-		err = q.subscriber.Acknowledge(ctx, &pubsubpb.AcknowledgeRequest{Subscription: q.subscription, AckIds: ids})
+// collect waits for one message and then takes the ones right behind it. It
+// returns nothing when ctx ends.
+func collect(ctx context.Context, arrived <-chan delivery, size int) []delivery {
+	var batch []delivery
+	select {
+	case d := <-arrived:
+		batch = append(batch, d)
+	case <-ctx.Done():
+		return nil
 	}
-	if err != nil {
-		slog.Warn("settle failed", "size", len(ids), "err", err)
+	enough := time.NewTimer(2 * time.Millisecond)
+	defer enough.Stop()
+	for len(batch) < size {
+		select {
+		case d := <-arrived:
+			batch = append(batch, d)
+		case <-enough.C:
+			return batch
+		}
 	}
+	return batch
 }
