@@ -192,7 +192,9 @@ fetch() {
 metrics() {
   local dir=$1 from to f out='{}' value
   from=$(jq -r '.started_at' "$dir/client.json" | cut -c1-19)
-  to=$(date -u +%Y-%m-%dT%H:%M:%S)
+  # Two minutes after the last event was stored, so a later run is not counted here.
+  to=$(cat "$dir/client.json" "$dir/server.json" 2>/dev/null | jq -rs '(.[0].started_at | sub("\\..*"; "Z") | fromdate)
+    + .[0].seconds + (.[1].drain_seconds // 0) + 120 | floor | todate | rtrimstr("Z")') || true
   for f in api worker; do
     local fn=$stack-$f
     for m in Invocations:Sum Throttles:Sum Errors:Sum ConcurrentExecutions:Maximum; do
@@ -201,7 +203,7 @@ metrics() {
         jq "[.Datapoints[].${m#*:}] | if length == 0 then null elif \"${m#*:}\" == \"Sum\" then add else max end") || value=null
       out=$(jq --arg f "$f" --arg k "${m%:*}" --argjson v "$value" '.[$f][$k] = $v' <<<"$out")
     done
-    value=$(aws logs filter-log-events --log-group-name "/aws/lambda/$fn" --start-time "$(($(date -ud "${from}Z" +%s) * 1000))" \
+    value=$(aws logs filter-log-events --log-group-name "/aws/lambda/$fn" --start-time "$(($(date -ud "${from}Z" +%s) * 1000))" --end-time "$(($(date -ud "${to}Z" +%s) * 1000))" \
       --filter-pattern '"cold start"' --query 'events[].message' --output json |
       jq '[.[] | select(contains("cold start"))] | length') || value=null
     out=$(jq --arg f "$f" --argjson v "$value" '.[$f].ColdStarts = $v' <<<"$out")
