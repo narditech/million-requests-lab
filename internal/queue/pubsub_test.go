@@ -1,6 +1,7 @@
 package queue_test
 
 import (
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -18,7 +19,7 @@ func TestPubSubContract(t *testing.T) {
 	project, topic, sub := os.Getenv("TEST_PUBSUB_PROJECT"), os.Getenv("TEST_PUBSUB_TOPIC"), os.Getenv("TEST_PUBSUB_SUBSCRIPTION")
 	emulator := os.Getenv("PUBSUB_EMULATOR_HOST") != ""
 	if emulator {
-		project, topic = "lab-test", "contract-"+time.Now().Format("150405000000")
+		project, topic = "lab-test", fmt.Sprintf("contract-%d", time.Now().UnixNano())
 		sub = topic
 	} else if project == "" || topic == "" || sub == "" {
 		t.Skip("neither PUBSUB_EMULATOR_HOST nor TEST_PUBSUB_* is set")

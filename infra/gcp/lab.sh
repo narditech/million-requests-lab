@@ -5,7 +5,7 @@
 #   lab.sh contract                      repeat only the test of the queue adapter
 #   lab.sh load <name> <requests> <rate> run one test and download the results
 #   lab.sh workers <copies>              change the number of copies of the worker
-#   lab.sh generator                     build and replace only the load generator
+#   lab.sh update                        build again and replace the programs, keeping the data
 #   lab.sh fetch <name>                  download the results again, for example after a lost session
 #   lab.sh down                          delete the project, then check
 #   lab.sh check                         fail if an active project of the lab is left
@@ -201,12 +201,16 @@ workers() {
   gcloud run worker-pools update worker --instances="$1" --region="$LOCATION" --project="$(project)"
 }
 
-generator() {
-  local p image
+update() {
+  local p repo app image
   p=$(project)
+  repo=$LOCATION-docker.pkg.dev/$p/lab
   build
   gcloud auth print-access-token | crane auth login "$LOCATION-docker.pkg.dev" --username oauth2accesstoken --password-stdin
-  image=$(push "$generator_base" "$out/generator.tar.gz" "$LOCATION-docker.pkg.dev/$p/lab/generator:lab")
+  app=$(push "$app_base" "$out/app.tar.gz" "$repo/app:lab")
+  image=$(push "$generator_base" "$out/generator.tar.gz" "$repo/generator:lab")
+  gcloud run services update api --image="$app" --region="$LOCATION" --project="$p"
+  gcloud run worker-pools update worker --image="$app" --region="$LOCATION" --project="$p"
   gcloud run jobs update generator --image="$image" --region="$LOCATION" --project="$p"
 }
 
@@ -314,7 +318,7 @@ check() {
 }
 
 case ${1:-} in
-  plan | up | down | check | contract | generator) "$1" ;;
+  plan | up | down | check | contract | update) "$1" ;;
   workers) workers "${2:-}" ;;
   load) shift; load "$@" ;;
   fetch) [[ -n ${2:-} ]] || die "usage: lab.sh fetch <name>"; fetch "$2" ;;
