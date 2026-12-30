@@ -220,7 +220,9 @@ fetch() {
 metrics() {
   local dir=$1 from to all='{}' value
   from=$(jq -r '.started_at' "$dir/client.json" | cut -c1-16):00Z
-  to=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  # Two minutes after the last event was stored, so a later run is not counted here.
+  to=$(cat "$dir/client.json" "$dir/server.json" 2>/dev/null | jq -rs '(.[0].started_at | sub("\\..*"; "Z") | fromdate)
+    + .[0].seconds + (.[1].drain_seconds // 0) + 120 | floor | todate') || true
   # measure <key> <resource type> <name> <metric> <Total|Count|Maximum> [filter]
   measure() {
     local field=${5,,} filter=()
