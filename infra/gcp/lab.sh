@@ -36,7 +36,14 @@ need gcloud jq
 
 # The lab has a project of its own, found by its label. The project that is set in
 # gcloud is never used, so nothing else can be touched by mistake.
-projects() { gcloud projects list --filter="labels.lab=$lab AND lifecycleState=ACTIVE" --format='value(projectId)'; }
+# The list lags behind a deletion, so each project is asked for its state.
+projects() {
+  local p all
+  all=$(gcloud projects list --filter="labels.lab=$lab AND lifecycleState=ACTIVE" --format='value(projectId)') || return 1
+  for p in $all; do
+    [[ $(gcloud projects describe "$p" --format='value(lifecycleState)') != ACTIVE ]] || echo "$p"
+  done
+}
 project() {
   local found
   found=$(projects)

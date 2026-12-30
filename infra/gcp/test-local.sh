@@ -21,6 +21,7 @@ cat >"$tmp/bin/gcloud" <<'FAKE'
 echo "$*" >>"$FAKE/calls"
 case "$*" in
   "projects list"*DELETE_REQUESTED*) ;;
+  "projects describe"*) echo ACTIVE ;;
   "projects list"*) [[ ! -e $FAKE/broken ]] || exit 1; cat "$FAKE/active" 2>/dev/null || true ;;
 esac
 FAKE
