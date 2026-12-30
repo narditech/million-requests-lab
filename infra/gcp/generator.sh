@@ -3,6 +3,7 @@
 # service. Any other RUN sends the load, verifies it and saves the result.
 set -euo pipefail
 cd /lab
+export SSL_CERT_FILE=/lab/ca.crt
 out=$(mktemp -d)
 mkdir -p "$out/$RUN"
 exec > >(tee "$out/$RUN/log.txt") 2>&1

@@ -87,6 +87,10 @@ build() {
     go test -c -trimpath -o "$out/generator/lab/queue.test" ./internal/queue
   )
   cp "$here/generator.sh" "$out/generator/lab/"
+  # The base of the generator does not trust the certificates of Google. The base of
+  # the API does, so both use the same list.
+  crane export --platform linux/amd64 "$app_base" - | tar -xO --wildcards '*etc/ssl/certs/ca-certificates.crt' >"$out/generator/lab/ca.crt"
+  [[ $(grep -c BEGIN "$out/generator/lab/ca.crt") -gt 100 ]] || die "the list of certificates is incomplete"
   tar -C "$out/app" --owner=0 --group=0 -czf "$out/app.tar.gz" api worker
   tar -C "$out/generator" --owner=0 --group=0 -czf "$out/generator.tar.gz" lab
 }
