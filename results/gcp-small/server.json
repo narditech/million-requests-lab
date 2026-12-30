@@ -1,0 +1,18 @@
+{
+  "run": "gcp-small",
+  "accepted_events": 9800,
+  "stored_events": 9800,
+  "accepted_but_not_stored": 0,
+  "stored_but_never_accepted": 0,
+  "stored_twice": 0,
+  "wrong_amount": 0,
+  "accepted_to_stored": {
+    "p50_ms": 135.167,
+    "p95_ms": 16121.855,
+    "p99_ms": 36175.871,
+    "p999_ms": 40370.175,
+    "max_ms": 57853.928
+  },
+  "drain_seconds": 0.082166,
+  "stored_per_second": 78.78823311566556
+}

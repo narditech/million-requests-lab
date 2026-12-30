@@ -1,0 +1,9 @@
+=== RUN   TestPubSubContract
+2026/12/30 00:24:33 WARN batch not acknowledged, it will come back size=8 err="simulated failure"
+2026/12/30 00:24:33 WARN batch not acknowledged, it will come back size=10 err="simulated failure"
+2026/12/30 00:24:33 WARN batch not acknowledged, it will come back size=10 err="simulated failure"
+2026/12/30 00:24:34 WARN batch not acknowledged, it will come back size=10 err="simulated failure"
+2026/12/30 00:24:34 WARN batch not acknowledged, it will come back size=10 err="simulated failure"
+2026/12/30 00:24:34 WARN batch not acknowledged, it will come back size=2 err="simulated failure"
+--- PASS: TestPubSubContract (3.93s)
+PASS

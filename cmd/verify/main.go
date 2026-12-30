@@ -83,20 +83,27 @@ func run(ctx context.Context, dir string, idle, every time.Duration) (Report, er
 		return Report{}, err
 	}
 	defer closeDB()
+	return drain(ctx, db, client, accepted, idle, every)
+}
 
-	// Poll until nothing is missing, or until storage has stopped moving.
+// drain polls until nothing is missing, or until storage has stopped moving.
+func drain(ctx context.Context, db store.Scanner, client load.Result, accepted load.Accepted, idle, every time.Duration) (Report, error) {
 	last, since := -1, time.Now()
 	for {
 		rep, err := compare(ctx, db, client, accepted)
 		if err != nil {
 			return Report{}, err
 		}
-		if rep.Lost == 0 || time.Since(since) > idle {
+		if rep.Lost == 0 {
 			return rep, nil
 		}
+		// Look for progress before giving up: the pause and the read can take
+		// longer than idle while events are still being stored.
 		if rep.Stored != last {
 			slog.Info("waiting for the queue to drain", "missing", rep.Lost)
 			last, since = rep.Stored, time.Now()
+		} else if time.Since(since) > idle {
+			return rep, nil
 		}
 		time.Sleep(pause(rep, every, idle))
 	}

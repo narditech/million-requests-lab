@@ -1,0 +1,8 @@
+{
+  "api_requests": 10000,
+  "api_copies_max": 1,
+  "queue_messages_in": 10050,
+  "dead_letters": null,
+  "database_writes": 9800,
+  "database_reads": 9800
+}
