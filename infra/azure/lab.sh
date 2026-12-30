@@ -12,6 +12,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 
 LOCATION=${LOCATION:-belgiumcentral}
+# Basic or Premium. Premium is one reserved unit, for more than 450 requests per second.
+BUS_TIER=${BUS_TIER:-Basic}
 project=million-requests-lab
 group=${GROUP:-$project}
 out=$root/bin/azure
@@ -60,7 +62,7 @@ plan() {
   cat <<TEXT
 
 "up" creates one resource group, $group, with:
-  1 container registry (Basic), 1 Service Bus namespace (Basic) with 2 queues
+  1 container registry (Basic), 1 Service Bus namespace ($BUS_TIER) with 2 queues
   1 Cosmos DB account (serverless) with 1 container of rows
   1 storage account with a file share for the results, 1 managed identity
   1 Container Apps environment with the API (1 to 10 copies), the worker (1 to 5)
@@ -100,7 +102,7 @@ output() { az deployment group show --resource-group "$group" --name "$project" 
 
 deploy() {
   az deployment group create --resource-group "$group" --name "$project" --template-file "$here/main.bicep" \
-    --parameters suffix="$suffix" location="$LOCATION" minReplicas="${MIN_REPLICAS:-1}" "$@" --output none
+    --parameters suffix="$suffix" location="$LOCATION" minReplicas="${MIN_REPLICAS:-1}" busTier="$BUS_TIER" "$@" --output none
 }
 
 up() {
@@ -185,9 +187,10 @@ load() {
   check_load_args "$@"
   local requests=$2 rate=$3
   guard
-  # The namespace has 1,000 credits per second, and each event takes one to go in
+  # A Basic namespace has 1,000 credits per second, and each event takes one to go in
   # and one to come out. Above that the test would measure the throttling.
-  ((rate <= 450)) || die "$rate/s is above what a shared Service Bus namespace takes in and out, about 500/s"
+  ((rate <= 450)) || [[ $(az servicebus namespace show --resource-group "$group" --name "$(output busName)" --query sku.name --output tsv) == Premium ]] ||
+    die "$rate/s is above what a Basic Service Bus namespace takes in and out, about 500/s. Create the lab with BUS_TIER=Premium"
   say "$requests requests at $rate/s, about $((requests / rate / 60 + 1)) min."
   # List prices: 3 queue operations at 0.05 USD per million, and about 7 request
   # units per row, reads of the check included, at 0.25 USD per million.
