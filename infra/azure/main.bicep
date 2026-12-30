@@ -33,6 +33,10 @@ param workerMaxReplicas int = 5
 @maxValue(1)
 param minReplicas int = 1
 
+@description('Basic is shared and takes about 500 events per second in and out. Premium is one reserved unit, paid by the hour.')
+@allowed(['Basic', 'Premium'])
+param busTier string = 'Basic'
+
 var project = 'million-requests-lab'
 var tags = { Project: project }
 var deployApps = !empty(appImage) && !empty(generatorImage)
@@ -57,7 +61,7 @@ resource bus 'Microsoft.ServiceBus/namespaces@2022-10-01-preview' = {
   name: 'mrl-${suffix}'
   location: location
   tags: tags
-  sku: { name: 'Basic', tier: 'Basic' }
+  sku: busTier == 'Premium' ? { name: 'Premium', tier: 'Premium', capacity: 1 } : { name: 'Basic', tier: 'Basic' }
   properties: { disableLocalAuth: true, minimumTlsVersion: '1.2' }
 }
 
