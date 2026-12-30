@@ -1,0 +1,18 @@
+{
+  "run": "azure-medium",
+  "accepted_events": 98000,
+  "stored_events": 98000,
+  "accepted_but_not_stored": 0,
+  "stored_but_never_accepted": 0,
+  "stored_twice": 0,
+  "wrong_amount": 0,
+  "accepted_to_stored": {
+    "p50_ms": 215.039,
+    "p95_ms": 1023.999,
+    "p99_ms": 1376.255,
+    "p999_ms": 3014.655,
+    "max_ms": 4249.582
+  },
+  "drain_seconds": 0.561083,
+  "stored_per_second": 975.1078158304316
+}

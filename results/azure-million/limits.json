@@ -1,0 +1,9 @@
+{
+  "source": "Azure Monitor, one value per minute from 2026-12-30T00:41:00Z to 00:47:00Z, copied by hand before the lab was deleted",
+  "api_copies": [10, 10, 10, 10, 10, 10, 10],
+  "api_cpu_cores_per_copy_average": [0.003, 0.002, 0.123, 0.155, 0.147, 0.140, 0.103],
+  "api_cpu_cores_per_copy_maximum": [0.004, 0.004, 0.150, 0.206, 0.160, 0.171, 0.165],
+  "api_cpu_cores_per_copy_limit": 0.5,
+  "queue_namespace_cpu_percent_maximum": [8, 0, 18, 82, 81, 80, 82],
+  "generator_cpu_cores_maximum": [null, null, 0.448, 0.479, 0.473, 0.460, 0.486]
+}

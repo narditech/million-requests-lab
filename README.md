@@ -6,10 +6,10 @@ minutes instead of a day, and how do you prove that nothing was lost?
 This is a learning project by Francisco Nardi Filho (Nardi Tech). Events, accounts
 and amounts are fictional.
 
-**Status:** the local version runs and was measured. The [AWS](infra/aws/README.md)
-and [Azure](infra/azure/README.md) versions each took a first run of 10,000 requests in a
-real account, and nothing larger yet. The
-[Google Cloud version](infra/gcp/README.md) is written and has not run in an account. The plan is in [docs/cloud-plan.md](docs/cloud-plan.md).
+**Status:** ran locally and in [AWS](infra/aws/README.md), [Azure](infra/azure/README.md) and
+[Google Cloud](infra/gcp/README.md) accounts, up to a million requests in each. No accepted
+event was lost or stored twice in any run. Everything was deleted after the runs. The plan
+is in [docs/cloud-plan.md](docs/cloud-plan.md).
 
 ## This is not Big Data
 
@@ -84,6 +84,28 @@ Time from 202 to the row being stored: with the database frozen, up to 10.2 s in
 - A failure of Redis or of the whole machine. Neither was tested.
 
 Raw output is in [results/](results).
+
+## In the clouds
+
+December 29 and 30, 2026 (UTC). 1,000,000 requests sent at 4,000 per second, one run in each.
+In all of them 980,000 unique events were accepted and stored, and the other 20,000 requests
+were duplicates sent on purpose. The generator ran in the same region as the API.
+
+| | AWS | Azure | Google Cloud |
+|---|---:|---:|---:|
+| Lost, stored twice, wrong amount | 0 | 0 | 0 |
+| Achieved per second | 4,000 | 3,673 | 3,999 |
+| API latency from the scheduled time, p50 | 15.7 ms | 12.3 s | 18.4 ms |
+| API latency, p99 | 32.5 ms | 22.5 s | 137 ms |
+| Accepted to stored, p50 | 0.4 s | 7.4 min | 8.9 s |
+| Accepted to stored, p99 | 2.1 s | 14.8 min | 61 s |
+| What it waited for | almost nothing | one unit of queue, then serverless Cosmos DB | ten fixed workers |
+
+**This is not a ranking.** Everything below the first line is mostly settings: the size of a queue, the
+capacity mode of a database, a fixed number of copies, a limit of the account. The regions
+and the prices are not the same, and each size ran once. The guides have the runs of 10,000 and
+100,000, the settings and what went wrong: [AWS](infra/aws/README.md),
+[Azure](infra/azure/README.md), [Google Cloud](infra/gcp/README.md).
 
 ## Oracle Cloud
 
