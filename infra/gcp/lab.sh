@@ -241,9 +241,9 @@ check_load_args() {
 load() {
   check_load_args "$@"
   local requests=$2 rate=$3
-  # A new Firestore collection takes 500 writes per second and grows by half every
-  # five minutes. Above that the test would measure the growth.
-  ((rate <= 500)) || say "note: a new Firestore collection starts at 500 writes per second. Above that the queue grows first."
+  # Firestore splits a new collection as it sees the load. At full speed from the
+  # first second, the run measures that growth too.
+  ((rate <= 500)) || say "note: Firestore needs time to grow a new collection. At this rate the queue may grow first."
   say "$requests requests at $rate/s, about $((requests / rate / 60 + 1)) min."
   # List prices: a write at 0.09 USD and a read by verify at 0.03 USD per 100,000.
   say "List price: about $(awk -v n="$requests" 'BEGIN{printf "%.3f", n/1e5*0.12}') USD for the database, before the free daily amount. Container time is extra."

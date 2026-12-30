@@ -43,13 +43,13 @@ the project that is set in `gcloud`, and refuses to work if there is more than o
 
 ## Limits that decide the rate
 
-- **Firestore.** A new collection takes about [500 writes per second](https://firebase.google.com/docs/firestore/best-practices#ramping_up_traffic),
-  and the advice is to grow by half every five minutes. Above that the queue grows first.
-  `load` says so and goes on.
+- **Firestore.** The advice is to [raise the traffic to a new collection step by step](https://firebase.google.com/docs/firestore/best-practices#ramping_up_traffic),
+  because the service splits the data as it sees the load. A run that starts at full speed on an
+  empty collection measures that growth too, and the queue holds the rest. `load` says so and goes on.
 - **Ids in order.** Firestore keeps documents by name and is slow when all the new ones are
   neighbors. The ids of the lab grow by one, so the adapter puts them in 16 ranges, by a hash.
 - **The worker does not scale by itself.** A worker pool has a fixed number of copies.
-  `WORKERS=4 infra/gcp/lab.sh up` changes it.
+  `infra/gcp/lab.sh workers 4` changes it.
 
 ## What is different from the other versions
 
