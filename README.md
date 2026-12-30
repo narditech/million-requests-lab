@@ -11,6 +11,9 @@ and amounts are fictional.
 event was lost or stored twice in any run. Everything was deleted after the runs. The plan
 is in [docs/cloud-plan.md](docs/cloud-plan.md).
 
+**Article:** [the same million requests on AWS, Azure and Google Cloud](https://narditech.com/articles/million-requests-lab-1-same-code-three-clouds/),
+with the numbers side by side and why they are not a ranking.
+
 ## This is not Big Data
 
 One million requests a day is about 12 per second on average, and about 60 at a peak
@@ -161,7 +164,7 @@ internal/hist   latency histogram
 infra/aws/      AWS template, scripts and emulator test
 infra/azure/    Azure template, scripts and local test, which includes Cosmos DB
 infra/gcp/      Google Cloud scripts and emulator test
-docs/article/   article about the lab, not published
+docs/article/   article about the lab, also on narditech.com
 docs/           cloud plan
 ```
 
