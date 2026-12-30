@@ -6,7 +6,7 @@ nothing, and was deleted. The larger steps have not run.
 ## First run: 10,000 requests
 
 A subscription with its spending limit on, in Belgium Central. The load was 80 per
-second for 125 seconds, the same as in the [first run on AWS](../aws/README.md#first-run-10000-requests).
+second for 125 seconds, the same as in the [first run on AWS](../aws/README.md#first-run-10000-requests-with-a-limit-of-10).
 One run, not three.
 
 | | |

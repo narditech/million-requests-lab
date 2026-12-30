@@ -79,8 +79,8 @@ Time from 202 to the row being stored: with the database frozen, up to 10.2 s in
 - Capacity. The generator competes with the server for the same 4 vCPUs, so the limit
   near 8,000 per second belongs to this machine as a whole.
 - Network. Everything is on one host.
-- Any cloud. These numbers are local. The [first AWS run](infra/aws/README.md#first-run-10000-requests)
-  was small and is reported apart.
+- Any cloud. These numbers are local. The runs in the [clouds](#in-the-clouds) are
+  reported apart.
 - A failure of Redis or of the whole machine. Neither was tested.
 
 Raw output is in [results/](results).

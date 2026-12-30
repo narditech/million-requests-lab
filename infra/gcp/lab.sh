@@ -4,6 +4,8 @@
 #   lab.sh up                            create a project with everything in it, and test the queue adapter
 #   lab.sh contract                      repeat only the test of the queue adapter
 #   lab.sh load <name> <requests> <rate> run one test and download the results
+#   lab.sh workers <copies>              change the number of copies of the worker
+#   lab.sh generator                     build and replace only the load generator
 #   lab.sh fetch <name>                  download the results again, for example after a lost session
 #   lab.sh down                          delete the project, then check
 #   lab.sh check                         fail if an active project of the lab is left
@@ -189,6 +191,21 @@ smoke() {
   say "ready: 401 without the token, 202 with it"
 }
 
+# A worker pool has a fixed size. It does not grow with the queue by itself.
+workers() {
+  [[ ${1:-} =~ ^[1-9][0-9]?$ ]] || die "usage: lab.sh workers <copies>, from 1 to 99"
+  gcloud run worker-pools update worker --instances="$1" --region="$LOCATION" --project="$(project)"
+}
+
+generator() {
+  local p image
+  p=$(project)
+  build
+  gcloud auth print-access-token | crane auth login "$LOCATION-docker.pkg.dev" --username oauth2accesstoken --password-stdin
+  image=$(push "$generator_base" "$out/generator.tar.gz" "$LOCATION-docker.pkg.dev/$p/lab/generator:lab")
+  gcloud run jobs update generator --image="$image" --region="$LOCATION" --project="$p"
+}
+
 contract() {
   say "testing the queue adapter against the real service"
   run_job contract 0 0
@@ -249,7 +266,9 @@ metrics() {
   p=$(project)
   token=$(gcloud auth print-access-token)
   from=$(jq -r '.started_at' "$dir/client.json" | cut -c1-16):00Z
-  to=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  # Two minutes after the last event was stored, so a later run is not counted here.
+  to=$(cat "$dir/client.json" "$dir/server.json" 2>/dev/null | jq -rs '(.[0].started_at | sub("\\..*"; "Z") | fromdate)
+    + .[0].seconds + (.[1].drain_seconds // 0) + 120 | floor | todate') || true
   # measure <key> <metric type> <ALIGN_SUM|ALIGN_MAX>
   measure() {
     value=$(curl -sf -m 30 -G "https://monitoring.googleapis.com/v3/projects/$p/timeSeries" -H @- <<<"Authorization: Bearer $token" \
@@ -291,10 +310,11 @@ check() {
 }
 
 case ${1:-} in
-  plan | up | down | check | contract) "$1" ;;
+  plan | up | down | check | contract | generator) "$1" ;;
+  workers) workers "${2:-}" ;;
   load) shift; load "$@" ;;
   fetch) [[ -n ${2:-} ]] || die "usage: lab.sh fetch <name>"; fetch "$2" ;;
   build) build ;; # used by test-local.sh
   push) shift; push "$@" ;;
-  *) sed -n '2,10p' "$0"; exit 2 ;;
+  *) sed -n '2,11p' "$0"; exit 2 ;;
 esac
