@@ -1,0 +1,18 @@
+{
+  "run": "gcp-small-stream",
+  "accepted_events": 9800,
+  "stored_events": 9800,
+  "accepted_but_not_stored": 0,
+  "stored_but_never_accepted": 0,
+  "stored_twice": 0,
+  "wrong_amount": 0,
+  "accepted_to_stored": {
+    "p50_ms": 9.855,
+    "p95_ms": 13.183,
+    "p99_ms": 32.511,
+    "p999_ms": 679.935,
+    "max_ms": 912.318
+  },
+  "drain_seconds": 0.010602,
+  "stored_per_second": 78.84758557348577
+}

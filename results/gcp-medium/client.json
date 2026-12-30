@@ -1,0 +1,36 @@
+{
+  "config": {
+    "url": "https://<service-url>/v1/events",
+    "run": "gcp-medium",
+    "requests": 100000,
+    "rate_per_second": 1000,
+    "dup_every": 50,
+    "connections": 512,
+    "retries": 5,
+    "timeout_ns": 10000000000
+  },
+  "started_at": "2026-12-30T00:28:07.567712557Z",
+  "seconds": 100.018393926,
+  "achieved_rate_per_second": 999.8160945674291,
+  "unique_events": 98000,
+  "attempts": 100000,
+  "accepted_requests": 100000,
+  "failed_requests": 0,
+  "outcomes_per_attempt": {
+    "202": 100000
+  },
+  "latency_from_schedule": {
+    "p50_ms": 18.175,
+    "p95_ms": 34.815,
+    "p99_ms": 614.399,
+    "p999_ms": 1048.575,
+    "max_ms": 1081.314
+  },
+  "latency_service_time": {
+    "p50_ms": 17.663,
+    "p95_ms": 33.791,
+    "p99_ms": 606.207,
+    "p999_ms": 1048.575,
+    "max_ms": 1080.811
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "run": "gcp-million",
+  "accepted_events": 980000,
+  "stored_events": 980000,
+  "accepted_but_not_stored": 0,
+  "stored_but_never_accepted": 0,
+  "stored_twice": 0,
+  "wrong_amount": 0,
+  "accepted_to_stored": {
+    "p50_ms": 8912.895,
+    "p95_ms": 40370.175,
+    "p99_ms": 61341.695,
+    "p999_ms": 74448.895,
+    "max_ms": 108598.855
+  },
+  "drain_seconds": 23.819806,
+  "stored_per_second": 3579.7763515729625
+}
