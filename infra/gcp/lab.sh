@@ -92,9 +92,9 @@ push() {
 # Permissions of a new project take a minute or two to reach every service.
 again() {
   local try
-  for try in 1 2 3 4 5 6; do
+  for try in $(seq 12); do
     "$@" && return
-    ((try < 6)) || return 1
+    ((try < 12)) || return 1
     say "trying again in 20 seconds"
     sleep 20
   done
@@ -121,7 +121,8 @@ up() {
   for role in pubsub.publisher pubsub.subscriber datastore.user; do
     again gcloud projects add-iam-policy-binding "$p" --member="serviceAccount:$sa" --role="roles/$role" --condition=None --format=none
   done
-  gcloud pubsub topics create events contract dead --project="$p"
+  # A project that is minutes old can refuse every region until its policy is ready.
+  for role in events contract dead; do again gcloud pubsub topics create "$role" --project="$p"; done
   gcloud pubsub subscriptions create dead --topic=dead --project="$p"
   gcloud pubsub subscriptions create contract --topic=contract --ack-deadline=10 --project="$p"
   gcloud pubsub subscriptions create events --topic=events --ack-deadline=60 --dead-letter-topic=dead --max-delivery-attempts=10 --project="$p"
